@@ -44,7 +44,8 @@ window.HabitService = (function (Store) {
     data.logs[dateKey][userId][habitId] = {
       value: safeVal,
       note: (note || '').trim(),
-      updatedAt: `${hh}:${mm}`
+      updatedAt: `${hh}:${mm}`,
+      ts: Date.now()
     };
     Store.persist();
   }
@@ -77,7 +78,8 @@ window.HabitService = (function (Store) {
       unit: metricType === 'duration' ? 'دقیقه' : metricType === 'boolean' ? 'بار' : (payload.unit || 'صفحه').trim(),
       reminderEnabled: Boolean(payload.reminderEnabled),
       reminderTime: payload.reminderTime || '08:00',
-      category: payload.polarity === 'negative' ? 'ترک عادت' : (payload.category || 'رشد فردی')
+      category: payload.polarity === 'negative' ? 'ترک عادت' : (payload.category || 'رشد فردی'),
+      updatedAt: Date.now()
     };
     data.habits.unshift(habit);
     Store.persist();
@@ -97,7 +99,8 @@ window.HabitService = (function (Store) {
       targetValue: metricType === 'boolean' ? 1 : Math.max(1, Number(payload.targetValue) || 1),
       unit: metricType === 'duration' ? 'دقیقه' : metricType === 'boolean' ? 'بار' : (payload.unit || 'صفحه').trim(),
       reminderEnabled: Boolean(payload.reminderEnabled),
-      reminderTime: payload.reminderTime || data.habits[idx].reminderTime
+      reminderTime: payload.reminderTime || data.habits[idx].reminderTime,
+      updatedAt: Date.now()
     });
     Store.persist();
     return data.habits[idx];
@@ -108,6 +111,8 @@ window.HabitService = (function (Store) {
     const idx = data.habits.findIndex((h) => h.id === id);
     if (idx === -1) return null;
     const removed = data.habits.splice(idx, 1)[0];
+    if (!data.deletedHabitIds) data.deletedHabitIds = {};
+    data.deletedHabitIds[id] = Date.now();
     Store.persist();
     return removed;
   }
@@ -145,17 +150,32 @@ window.HabitService = (function (Store) {
 
   function getWeeklySeries(userId) {
     const weekdayNames = ['یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنج‌شنبه', 'جمعه', 'شنبه'];
+    const shortNames = ['یک', 'دو', 'سه', 'چهار', 'پنج', 'جم', 'شن'];
+    const today = new Date();
+    const todayKey = Store.formatDateKey(today);
+    const yesterday = new Date(today);
+    yesterday.setDate(today.getDate() - 1);
+    const yesterdayKey = Store.formatDateKey(yesterday);
+
+    // Week starts on Saturday (شنبه = 0 ... جمعه = 6)
+    const daysSinceSaturday = (today.getDay() + 1) % 7;
+    const saturday = new Date(today);
+    saturday.setDate(today.getDate() - daysSinceSaturday);
+
     const result = [];
-    for (let offset = 6; offset >= 0; offset--) {
-      const d = new Date();
-      d.setDate(d.getDate() - offset);
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(saturday);
+      d.setDate(saturday.getDate() + i);
       const key = Store.formatDateKey(d);
-      const summary = getDailySummary(userId, key);
+      const isFuture = key > todayKey;
+      const summary = isFuture ? { percent: 0, completed: 0, total: 0 } : getDailySummary(userId, key);
+      const jDate = gregorianToJalali(d.getFullYear(), d.getMonth() + 1, d.getDate());
       result.push({
         dateKey: key,
-        dayShort: weekdayNames[d.getDay()].slice(0, 2),
-        dayFull: offset === 0 ? 'امروز' : offset === 1 ? 'دیروز' : weekdayNames[d.getDay()],
-        dayNum: d.getDate(),
+        dayShort: shortNames[d.getDay()],
+        dayFull: key === todayKey ? 'امروز' : key === yesterdayKey ? 'دیروز' : weekdayNames[d.getDay()],
+        dayNum: jDate.jd,
+        isFuture,
         percent: summary.percent,
         completed: summary.completed,
         total: summary.total

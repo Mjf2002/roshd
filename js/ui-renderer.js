@@ -192,8 +192,13 @@ window.RoshdUI = (function (Store, Service, Reminders) {
           <button
             type="button"
             data-select-date="${day.dateKey}"
+            ${day.isFuture ? 'disabled' : ''}
             class="flex flex-col items-center py-1.5 px-1 rounded-xl transition-colors ${
-              selected ? 'bg-white text-emeraldBrand-700 font-bold shadow-sm' : 'bg-white/10 text-white/90 hover:bg-white/20'
+              selected
+                ? 'bg-white text-emeraldBrand-700 font-bold shadow-sm'
+                : day.isFuture
+                  ? 'bg-white/5 text-white/40 cursor-default'
+                  : 'bg-white/10 text-white/90 hover:bg-white/20'
             }"
           >
             <span class="text-[10px] opacity-85">${day.dayShort}</span>
@@ -233,6 +238,7 @@ window.RoshdUI = (function (Store, Service, Reminders) {
     const filters = [
       { id: 'all', label: 'همه' },
       { id: 'shared', label: 'مشترک زوجی' },
+      { id: 'personal', label: 'عادت فردی' },
       { id: 'positive', label: 'عادت‌های مثبت' },
       { id: 'negative', label: 'ترک عادت' }
     ];
@@ -248,6 +254,7 @@ window.RoshdUI = (function (Store, Service, Reminders) {
     const allHabits = Service.getHabitsForUser(uid);
     const filtered = allHabits.filter((h) => {
       if (uiState.filter === 'shared') return h.scope === 'shared';
+      if (uiState.filter === 'personal') return h.scope === 'personal';
       if (uiState.filter === 'positive') return h.polarity === 'positive';
       if (uiState.filter === 'negative') return h.polarity === 'negative';
       return true;

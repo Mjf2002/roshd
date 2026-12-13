@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0A6C58" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="رشد" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <title>رشد — حیات در رشد جریان دارد</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Vazirmatn', 'Tahoma', 'system-ui', 'sans-serif'] },
+          colors: {
+            appbg: 'var(--appbg)',
+            emeraldBrand: {
+              50: 'var(--b50)',
+              100: 'var(--b100)',
+              500: 'var(--b500)',
+              600: 'var(--b600)',
+              700: 'var(--b700)',
+              800: 'var(--b800)'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * { -webkit-tap-highlight-color: transparent; box-sizing: border-box; letter-spacing: 0; }
+    :root, [data-theme="emerald"] {
+      --appbg: #F4F7F6;
+      --b50: #EBF4F0;
+      --b100: #D6EAE1;
+      --b500: #16856D;
+      --b600: #0A6C58;
+      --b700: #065746;
+      --b800: #054437;
+      --hero-bg: linear-gradient(118deg, #055A49 0%, #0E7761 55%, #208F76 100%);
+      --pill-bg: #E3ECE8;
+    }
+    [data-theme="navy"] {
+      --appbg: #F3F5F9;
+      --b50: #EBF0F7;
+      --b100: #D5E0EE;
+      --b500: #2C5584;
+      --b600: #1E3A5F;
+      --b700: #162C49;
+      --b800: #0F2036;
+      --hero-bg: linear-gradient(118deg, #132742 0%, #1E3A5F 55%, #2F5888 100%);
+      --pill-bg: #E2E8F1;
+    }
+    [data-theme="rose"] {
+      --appbg: #FAF5F6;
+      --b50: #F8EBEF;
+      --b100: #F0D5DE;
+      --b500: #B35A74;
+      --b600: #96425B;
+      --b700: #7A3248;
+      --b800: #5E2436;
+      --hero-bg: linear-gradient(118deg, #742E43 0%, #96425B 55%, #B85E78 100%);
+      --pill-bg: #F1E3E8;
+    }
+    [data-theme="lavender"] {
+      --appbg: #F6F5FA;
+      --b50: #EFEBF8;
+      --b100: #DFD7F1;
+      --b500: #705DA6;
+      --b600: #59478D;
+      --b700: #463771;
+      --b800: #352957;
+      --hero-bg: linear-gradient(118deg, #403169 0%, #59478D 55%, #7562AC 100%);
+      --pill-bg: #E8E4F2;
+    }
+    [data-theme="olive"] {
+      --appbg: #F7F6F1;
+      --b50: #EFF2E9;
+      --b100: #DCE3D0;
+      --b500: #647B56;
+      --b600: #4D6241;
+      --b700: #3B4D32;
+      --b800: #2C3A25;
+      --hero-bg: linear-gradient(118deg, #37472E 0%, #4D6241 55%, #69805A 100%);
+      --pill-bg: #E8EBE0;
+    }
+    html, body {
+      font-family: 'Vazirmatn', 'Tahoma', system-ui, sans-serif;
+      background-color: var(--appbg);
+      color: #1D2623;
+      margin: 0;
+      min-height: 100vh;
+      font-size: 15px;
+      line-height: 1.6;
+      font-variant-numeric: tabular-nums;
+      transition: background-color 200ms ease;
+    }
+    .hero-gradient {
+      background: var(--hero-bg);
+    }
+    .pill-track {
+      background-color: var(--pill-bg);
+    }
+    .card-soft {
+      box-shadow: 0 3px 14px rgba(10, 48, 39, 0.045);
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    [dir="rtl"] .icon-directional { transform: scaleX(-1); }
+    @keyframes sheetRise {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .sheet-enter { animation: sheetRise 210ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+  </style>
+</head>
+<body class="antialiased">
+
+  <!-- SCREEN 1: ONBOARDING & COUPLE PAIRING -->
+  <section id="onboardingScreen" class="min-h-screen max-w-md mx-auto px-5 py-7 flex flex-col justify-between">
+    <div>
+      <div class="flex items-center gap-3 mb-6">
+        <img src="icon-192.png" alt="لوگوی رشد" class="w-12 h-12 rounded-2xl shadow-sm object-cover shrink-0" />
+        <div>
+          <h1 class="text-xl font-bold text-[#192320]">رشد</h1>
+          <p class="text-[13px] font-medium text-emeraldBrand-700">حیات در رشد جریان دارد</p>
+        </div>
+      </div>
+
+      <div class="hero-gradient rounded-[26px] p-5 text-white shadow-md shadow-emeraldBrand-700/15 mb-6">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[12px] font-semibold bg-white/15 px-2.5 py-1 rounded-xl">کد اتصال زوج: <bdi id="onbPairCodeBadge" class="font-bold">RSH-4829</bdi></span>
+          <i data-lucide="sprout" class="w-5 h-5 text-[#A6EAD6]" stroke-width="1.8"></i>
+        </div>
+        <h2 class="text-lg font-bold mt-3 leading-snug">همراهی روزانه برای رشد متقابل</h2>
+        <p class="text-[13px] text-white/85 mt-1">عادت‌های مثبت و ترک عادت‌های فردی یا مشترک را ثبت کنید و پیشرفت یکدیگر را ببینید.</p>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 card-soft space-y-3 mb-5">
+        <div class="text-[13px] font-bold text-[#33443F]">نام نمایشی زوج (قابل ویرایش):</div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <input id="onbUser1Name" type="text" class="h-10 bg-appbg rounded-xl px-3 text-[13px] font-medium focus:outline-none focus:ring-2 focus:ring-emeraldBrand-600/30" />
+          <input id="onbUser2Name" type="text" class="h-10 bg-appbg rounded-xl px-3 text-[13px] font-medium focus:outline-none focus:ring-2 focus:ring-emeraldBrand-600/30" />
+        </div>
+      </div>
+
+      <div class="space-y-2.5">
+        <button id="enterU1Btn" type="button" class="w-full text-start bg-white rounded-2xl p-4 card-soft border border-transparent hover:border-emeraldBrand-600 transition-colors flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-emeraldBrand-600 text-white flex items-center justify-center shrink-0">
+              <i data-lucide="user" class="w-5 h-5" stroke-width="1.8"></i>
+            </div>
+            <div>
+              <div class="text-[15px] font-bold text-[#192320]">ورود به فضای همسر اول</div>
+              <div class="text-[12px] text-[#64736E]">ثبت عادت‌های من و مشاهده پیشرفت همسر</div>
+            </div>
+          </div>
+          <i data-lucide="chevron-right" class="w-4 h-4 text-[#85948F] icon-directional" stroke-width="2"></i>
+        </button>
+
+        <button id="enterU2Btn" type="button" class="w-full text-start bg-white rounded-2xl p-4 card-soft border border-transparent hover:border-emeraldBrand-600 transition-colors flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-emeraldBrand-50 text-emeraldBrand-700 flex items-center justify-center shrink-0">
+              <i data-lucide="user" class="w-5 h-5" stroke-width="1.8"></i>
+            </div>
+            <div>
+              <div class="text-[15px] font-bold text-[#192320]">ورود به فضای همسر دوم</div>
+              <div class="text-[12px] text-[#64736E]">ثبت عادت‌های من و مشاهده پیشرفت همسر</div>
+            </div>
+          </div>
+          <i data-lucide="chevron-right" class="w-4 h-4 text-[#85948F] icon-directional" stroke-width="2"></i>
+        </button>
+      </div>
+    </div>
+
+    <p class="text-center text-[12px] text-[#7B8B86] pt-5">حیات در رشد جریان دارد · معماری ماژولار و آماده اتصال ابری</p>
+  </section>
+
+  <!-- SCREEN 2: MAIN APPLICATION -->
+  <div id="mainApp" class="hidden min-h-screen max-w-md mx-auto flex-col bg-appbg pb-24">
+    <div class="px-4 pt-3.5 space-y-3.5">
+      <!-- Top Couple Space Switcher -->
+      <div class="pill-track p-1 rounded-2xl grid grid-cols-2 gap-1">
+        <button id="switchU1Btn" type="button" class="h-9 px-3 rounded-xl text-[12px] font-bold"></button>
+        <button id="switchU2Btn" type="button" class="h-9 px-3 rounded-xl text-[12px] font-semibold"></button>
+      </div>
+
+      <!-- Brand Row -->
+      <header class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <img src="icon-192.png" alt="لوگوی رشد" class="w-11 h-11 rounded-2xl shadow-sm object-cover shrink-0" />
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <h1 class="text-[18px] font-bold text-[#1B2522] leading-tight">رشد</h1>
+              <span class="text-[11px] font-semibold text-emeraldBrand-700 bg-emeraldBrand-50 px-2 py-0.5 rounded-lg truncate">حیات در رشد جریان دارد</span>
+            </div>
+            <p class="text-[12px] text-[#6D7C77] flex items-center gap-1.5 mt-0.5 truncate">
+              <span id="syncDot" class="w-2 h-2 rounded-full bg-amber-400 inline-block"></span>
+              <span id="syncStatusLabel" class="truncate">ذخیره محلی</span>
+            </p>
+          </div>
+        </div>
+        <button id="openThemeSheetBtn" type="button" aria-label="تغییر تم ظاهری" class="h-10 px-3 rounded-2xl bg-white card-soft text-[#2C3A36] text-[12px] font-bold flex items-center gap-1.5 hover:bg-emeraldBrand-50 transition-colors shrink-0">
+          <i data-lucide="palette" class="w-4 h-4 text-emeraldBrand-600" stroke-width="1.8"></i>
+          <span>تم</span>
+        </button>
+      </header>
+
+      <!-- Partner Encouragement Banner -->
+      <div id="cheerBanner" class="hidden bg-emeraldBrand-50 border border-emeraldBrand-100 rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2 text-[12px] text-emeraldBrand-800">
+        <div class="flex items-center gap-2 min-w-0">
+          <i data-lucide="heart-handshake" class="w-4 h-4 text-emeraldBrand-600 shrink-0" stroke-width="2"></i>
+          <span id="cheerBannerText" class="font-semibold truncate"></span>
+        </div>
+        <span id="cheerBannerTime" class="text-[11px] opacity-75 shrink-0"></span>
+      </div>
+
+      <!-- PANEL 1: TODAY -->
+      <div id="panel-today" class="space-y-3.5">
+        <!-- Hero Progress + 7-Day Calendar -->
+        <section class="hero-gradient rounded-[26px] p-4 text-white shadow-lg shadow-emeraldBrand-700/15 space-y-3.5">
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <h2 id="heroCompletionHeadline" class="text-[18px] font-bold leading-snug">۰ از ۰ عادت تکمیل شد</h2>
+              <p id="heroPartnerSubtitle" class="text-[12px] text-[#FFD57E] font-semibold mt-1"></p>
+            </div>
+            <span id="heroPercentBadge" class="text-[15px] font-bold bg-white/15 px-3 py-1 rounded-xl shrink-0">۰٪</span>
+          </div>
+
+          <div class="w-full h-2 rounded-full bg-white/20 overflow-hidden">
+            <div id="heroProgressFill" class="h-full rounded-full bg-[#A6EAD6] transition-[transform] duration-300 origin-right" style="transform: scaleX(0)"></div>
+          </div>
+
+          <div id="weekStrip" class="grid grid-cols-7 gap-1 pt-0.5"></div>
+        </section>
+
+        <!-- Filter Strip -->
+        <div id="todayFilterStrip" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5"></div>
+
+        <!-- Habits List -->
+        <div id="todayHabitsList" class="space-y-2.5"></div>
+
+        <div id="todayEmptyState" class="hidden bg-white rounded-3xl card-soft py-10 px-6 text-center">
+          <p class="text-[14px] font-bold text-[#1D2623]">عادتی در این فیلتر وجود ندارد</p>
+          <p class="text-[12px] text-[#6D7C77] mt-1">با دکمه‌ی پایین عادت مثبت یا ترک عادت جدید اضافه کنید.</p>
+        </div>
+      </div>
+
+      <!-- PANEL 2: PARTNER PROGRESS -->
+      <div id="panel-partner" class="hidden space-y-3.5">
+        <section class="hero-gradient rounded-[26px] p-5 text-white shadow-lg shadow-emeraldBrand-700/15 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 id="partnerNameHeading" class="text-[17px] font-bold">پیشرفت همسر</h2>
+            <span class="text-[11px] font-bold bg-white/15 px-2.5 py-1 rounded-xl">کد: <bdi id="partnerCodeDisplay"></bdi></span>
+          </div>
+          <div class="flex items-baseline justify-between">
+            <span id="partnerCountText" class="text-[13px] text-white/90"></span>
+            <span id="partnerPercentText" class="text-[22px] font-bold text-[#FFD57E]">۰٪</span>
+          </div>
+          <div class="w-full h-2 rounded-full bg-white/20 overflow-hidden">
+            <div id="partnerProgressBar" class="h-full rounded-full bg-[#A6EAD6] transition-[transform] duration-300 origin-right" style="transform: scaleX(0)"></div>
+          </div>
+        </section>
+
+        <!-- Partner 7-Day Visual Bars -->
+        <section class="bg-white rounded-2xl p-4 card-soft space-y-2.5">
+          <h3 class="text-[13px] font-bold text-[#33443F]">روند رشد ۷ روز اخیر همسر</h3>
+          <div id="partnerWeekChart" class="flex items-end gap-2"></div>
+        </section>
+
+        <!-- Send Encouragement -->
+        <section class="bg-white rounded-2xl p-4 card-soft space-y-2.5">
+          <h3 class="text-[13px] font-bold text-[#33443F]">ارسال پیام دلگرمی به همسر</h3>
+          <div id="partnerCheersRow" class="flex flex-wrap gap-2">
+            <button type="button" data-cheer="آفرین، خدا قوت!" class="px-3 py-1.5 rounded-xl bg-emeraldBrand-50 text-emeraldBrand-800 text-[12px] font-bold hover:bg-emeraldBrand-100 transition-colors">آفرین، خدا قوت</button>
+            <button type="button" data-cheer="ادامه بده، افتخار می‌کنم بهت" class="px-3 py-1.5 rounded-xl bg-emeraldBrand-50 text-emeraldBrand-800 text-[12px] font-bold hover:bg-emeraldBrand-100 transition-colors">افتخار می‌کنم بهت</button>
+            <button type="button" data-cheer="دعای خیرم همراهت" class="px-3 py-1.5 rounded-xl bg-emeraldBrand-50 text-emeraldBrand-800 text-[12px] font-bold hover:bg-emeraldBrand-100 transition-colors">دعای خیرم همراهت</button>
+          </div>
+        </section>
+
+        <!-- Partner Habits Detail -->
+        <section class="space-y-2.5">
+          <h3 class="text-[13px] font-bold text-[#495A55] px-1">وضعیت عادت‌های امروز همسر</h3>
+          <div id="partnerHabitsList" class="space-y-2"></div>
+        </section>
+      </div>
+
+      <!-- PANEL 3: DAILY REMINDERS -->
+      <div id="panel-reminders" class="hidden space-y-3.5">
+        <section class="bg-white rounded-2xl p-4 card-soft space-y-3">
+          <div class="flex items-center gap-2.5">
+            <div class="w-10 h-10 rounded-xl bg-emeraldBrand-50 text-emeraldBrand-700 flex items-center justify-center shrink-0">
+              <i data-lucide="bell-ring" class="w-5 h-5" stroke-width="1.8"></i>
+            </div>
+            <div>
+              <h2 class="text-[15px] font-bold text-[#192420]">اعلان‌ها و یادآوری‌های روزانه</h2>
+              <p id="notifPermissionStatus" class="text-[12px] text-[#64736E] mt-0.5"></p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="requestNotifBtn" type="button" class="h-10 px-4 rounded-xl bg-emeraldBrand-600 text-white text-[13px] font-bold">فعال‌سازی اعلان</button>
+            <button id="testNotifBtn" type="button" class="h-10 px-4 rounded-xl bg-appbg hover:bg-emeraldBrand-50 text-[#32423D] text-[13px] font-bold transition-colors">تست یادآوری</button>
+          </div>
+        </section>
+
+        <section class="space-y-2">
+          <h3 class="text-[13px] font-bold text-[#495A55] px-1">برنامه یادآوری عادت‌ها</h3>
+          <div id="remindersList" class="space-y-2"></div>
+        </section>
+      </div>
+
+      <!-- PANEL 4: SETTINGS, COUPLE PAIRING & CLOUD SYNC -->
+      <div id="panel-settings" class="hidden space-y-3.5">
+        <!-- Theme Picker Card -->
+        <section class="bg-white rounded-2xl p-4 card-soft space-y-3">
+          <div>
+            <h2 class="text-[15px] font-bold text-[#192420]">تم ظاهری اختصاصی شما</h2>
+            <p class="text-[12px] text-[#64736E] mt-0.5">تم هر کدام از زوجین به صورت جداگانه ذخیره می‌شود.</p>
+          </div>
+          <div id="settingsThemeGrid" class="grid grid-cols-5 gap-2"></div>
+        </section>
+        <!-- Couple Pairing Code -->
+        <section class="bg-white rounded-2xl p-4 card-soft space-y-3">
+          <h2 class="text-[15px] font-bold text-[#192420]">کد اتصال حساب زوج</h2>
+          <p class="text-[12px] text-[#64736E]">هر دو گوشی باید کد زوج یکسانی وارد کنند تا پیشرفت‌ها به هم متصل شوند.</p>
+          <div class="flex items-center gap-2">
+            <input id="settingsPairCodeInput" dir="ltr" type="text" class="flex-1 h-10 bg-appbg rounded-xl px-3 text-[14px] font-bold text-center tracking-wider uppercase focus:outline-none focus:ring-2 focus:ring-emeraldBrand-600/30" />
+            <button id="savePairCodeBtn" type="button" class="h-10 px-4 rounded-xl bg-emeraldBrand-600 hover:bg-emeraldBrand-700 text-white text-[13px] font-bold">ذخیره کد</button>
+          </div>
+          <div class="flex items-center gap-2 pt-1">
+            <button id="installPwaBtn" type="button" class="flex-1 h-10 rounded-xl bg-emeraldBrand-50 text-emeraldBrand-800 text-[13px] font-bold hover:bg-emeraldBrand-100 transition-colors">نصب روی گوشی (PWA)</button>
+            <button id="backToOnboardingBtn" type="button" class="h-10 px-3.5 rounded-xl bg-appbg text-[#495A55] text-[13px] font-bold">صفحه شروع</button>
+          </div>
+        </section>
+
+        <!-- GitHub Private Gist Couple Sync -->
+        <section class="bg-white rounded-2xl p-4 card-soft space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-[15px] font-bold text-[#192420] flex items-center gap-1.5">
+              <i data-lucide="github" class="w-4 h-4 text-emeraldBrand-600"></i>
+              <span>اتصال زوجی از طریق گیت‌هاب</span>
+            </h2>
+            <span id="ghSyncBadge" class="text-[11px] font-bold px-2.5 py-1 rounded-xl bg-amber-50 text-amber-700">ذخیره محلی</span>
+          </div>
+
+          <p class="text-[12px] text-[#5B6B66] leading-relaxed bg-emeraldBrand-50/70 rounded-xl p-3">
+            بدون نیاز به دیتابیس جداگانه: در گیت‌هاب یک <strong>Personal Access Token (Classic)</strong> فقط با تیک <bdi class="font-bold">gist</bdi> بسازید. در گوشی اول روی <strong>«ساخت فضای مشترک»</strong> بزنید و کد ساخته‌شده (<bdi>Gist ID</bdi>) را همراه توکن در گوشی همسرتان وارد کنید.
+          </p>
+
+          <form id="syncConfigForm" class="space-y-2.5">
+            <div>
+              <label for="ghTokenInput" class="block text-[12px] font-semibold text-[#44544F] mb-1">توکن گیت‌هاب (<bdi>GitHub Token - gist</bdi>)</label>
+              <input id="ghTokenInput" dir="ltr" type="password" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx" class="w-full h-10 bg-appbg rounded-xl px-3 text-[13px] text-end focus:outline-none focus:ring-2 focus:ring-emeraldBrand-600/30" />
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label for="ghGistIdInput" class="text-[12px] font-semibold text-[#44544F]">کد فضای مشترک (<bdi>Gist ID</bdi>)</label>
+                <button id="copyGistIdBtn" type="button" class="text-[11px] font-bold text-emeraldBrand-600 hover:underline flex items-center gap-1">
+                  <i data-lucide="copy" class="w-3 h-3"></i>
+                  <span>کپی کد</span>
+                </button>
+              </div>
+              <input id="ghGistIdInput" dir="ltr" type="text" placeholder="در گوشی اول خالی بگذارید و دکمه ساخت را بزنید" class="w-full h-10 bg-appbg rounded-xl px-3 text-[13px] text-end focus:outline-none focus:ring-2 focus:ring-emeraldBrand-600/30" />
+            </div>
+
+            <button id="createGithubSpaceBtn" type="button" class="w-full h-10 rounded-xl bg-emeraldBrand-50 hover:bg-emeraldBrand-100 text-emeraldBrand-800 text-[13px] font-bold transition-colors">
+              گوشی اول: ساخت خودکار فضای خصوصی در گیت‌هاب
+            </button>
+
+            <div class="flex items-center gap-2">
+              <button type="submit" class="flex-1 h-10 rounded-xl bg-emeraldBrand-600 hover:bg-emeraldBrand-700 text-white text-[13px] font-bold transition-colors">اتصال با کد موجود</button>
+              <button id="syncNowBtn" type="button" class="h-10 px-3 rounded-xl bg-appbg hover:bg-emeraldBrand-50 text-[#32423D] text-[12px] font-bold">همگام‌سازی</button>
+              <button id="useLocalOnlyBtn" type="button" class="h-10 px-3 rounded-xl bg-appbg text-[#64736E] text-[12px] font-semibold">محلی</button>
+            </div>
+          </form>
+        </section>
+      </div>
+    </div>
+
+    <!-- Floating Add Habit Button (Today Tab) -->
+    <div id="fabAddHabitWrap" class="fixed bottom-20 inset-x-0 z-20 pointer-events-none">
+      <div class="max-w-md mx-auto px-4 flex justify-end">
+        <button id="fabAddHabitBtn" type="button" class="pointer-events-auto h-12 px-4 rounded-2xl bg-emeraldBrand-600 hover:bg-emeraldBrand-700 text-white text-[14px] font-bold shadow-lg shadow-emeraldBrand-700/25 flex items-center gap-1.5 transition-colors">
+          <i data-lucide="plus" class="w-5 h-5" stroke-width="2.2"></i>
+          <span>عادت جدید</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Bottom Navigation -->
+    <nav aria-label="ناوبری برنامه" class="fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#E3ECE8]">
+      <div class="max-w-md mx-auto grid grid-cols-4 h-16 px-1">
+        <button type="button" data-tab="today" class="nav-tab-btn flex flex-col items-center justify-center gap-1">
+          <i data-lucide="sprout" class="w-5 h-5" stroke-width="1.8"></i>
+          <span class="text-[11px]">امروز</span>
+        </button>
+        <button type="button" data-tab="partner" class="nav-tab-btn flex flex-col items-center justify-center gap-1">
+          <i data-lucide="users" class="w-5 h-5" stroke-width="1.8"></i>
+          <span class="text-[11px]">پیشرفت همسر</span>
+        </button>
+        <button type="button" data-tab="reminders" class="nav-tab-btn flex flex-col items-center justify-center gap-1">
+          <i data-lucide="bell" class="w-5 h-5" stroke-width="1.8"></i>
+          <span class="text-[11px]">یادآوری‌ها</span>
+        </button>
+        <button type="button" data-tab="settings" class="nav-tab-btn flex flex-col items-center justify-center gap-1">
+          <i data-lucide="sliders-horizontal" class="w-5 h-5" stroke-width="1.8"></i>
+          <span class="text-[11px]">اتصال و تنظیم</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- BOTTOM SHEET: ADD / EDIT HABIT -->
+  <div id="habitSheet" class="fixed inset-0 z-50 hidden items-end justify-center bg-[#0F1B17]/40 backdrop-blur-[2px]">
+    <div class="bg-white w-full max-w-md rounded-t-[28px] px-5 pt-3 pb-6 sheet-enter max-h-[90vh] overflow-y-auto">
+      <div class="w-11 h-1.5 rounded-full bg-[#DCE5E1] mx-auto mb-4"></div>
+      <div class="flex items-center justify-between mb-4">
+        <h2 id="habitSheetTitle" class="text-[16px] font-bold text-[#1B2522]">ایجاد عادت جدید</h2>
+        <button id="closeHabitSheetBtn" type="button" aria-label="بستن" class="w-9 h-9 rounded-xl bg-appbg text-[#64736E] flex items-center justify-center">
+          <i data-lucide="x" class="w-5 h-5" stroke-width="1.8"></i>
+        </button>
+      </div>
+
+      <form id="habitForm" class="space-y-4">
+        <input type="hidden" id="habitIdInput" value="" />
+        <div>
+          <label for="habitTitleInput" class="block text-[13px] font-semibold text-[#44544F] mb-1.5">عنوان عادت</label>
+          <input id="habitTitleInput" type="text" required placeholder="مثلاً مطالعه کتاب، خواندن قرآن، ترک پرخوری..." class="w-full h-11 bg-appbg rounded-2xl px-4 text-[14px] focus:outline-none focus:ring-2 focus:ring-emeraldBrand-600/30 focus:bg-white" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <span class="block text-[13px] font-semibold text-[#44544F] mb-1.5">نوع عادت</span>
+            <div class="grid grid-cols-2 bg-appbg p-1 rounded-2xl h-11">
+              <button id="formPolPosBtn" type="button">مثبت</button>
+              <button id="formPolNegBtn" type="button">ترک عادت</button>
+            </div>
+          </div>
+          <div>
+            <span class="block text-[13px] font-semibold text-[#44544F] mb-1.5">دامنه پیگیری</span>
+            <div class="grid grid-cols-2 bg-appbg p-1 rounded-2xl h-11">
+              <button id="formScopeSharedBtn" type="button">مشترک</button>
+              <button id="formScopePersonalBtn" type="button">فردی</button>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <span class="block text-[13px] font-semibold text-[#44544F] mb-1.5">روش اندازه‌گیری روزانه</span>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" data-metric-choice="boolean">تیک ساده</button>
+            <button type="button" data-metric-choice="count">مقدار عددی</button>
+            <button type="button" data-metric-choice="duration">مدت (دقیقه)</button>
+          </div>
+        </div>
+
+        <div id="quantitativeFields" class="hidden grid grid-cols-2 gap-3">
+          <div>
+            <label for="habitTargetInput" class="block text-[13px] font-semibold text-[#44544F] mb-1.5">هدف روزانه</label>
+            <input id="habitTargetInput" type="number" min="1" value="15" class="w-full h-11 bg-appbg rounded-2xl px-4 text-[14px] focus:outline-none focus:ring-2 focus:ring-emeraldBrand-600/30" />
+          </div>
+          <div id="unitFieldWrap">
+            <label for="habitUnitInput" class="block text-[13px] font-semibold text-[#44544F] mb-1.5">واحد (صفحه، مرتبه...)</label>
+            <input id="habitUnitInput" type="text" value="صفحه" class="w-full h-11 bg-appbg rounded-2xl px-4 text-[14px] focus:outline-none focus:ring-2 focus:ring-emeraldBrand-600/30" />
+          </div>
+        </div>
+
+        <div class="bg-appbg rounded-2xl p-3.5 flex items-center justify-between gap-3">
+          <label class="flex items-center gap-2 text-[13px] font-semibold text-[#33443F] cursor-pointer">
+            <input id="habitReminderEnabledInput" type="checkbox" class="w-4 h-4 rounded accent-[#0A6C58]" checked />
+            <span>یادآوری روزانه در ساعت:</span>
+          </label>
+          <input id="habitReminderTimeInput" dir="ltr" type="time" value="21:00" class="h-9 bg-white rounded-xl px-2.5 text-[13px] font-bold text-[#192420]" />
+        </div>
+
+        <div class="flex items-center gap-2 pt-1">
+          <button type="submit" class="flex-1 h-12 rounded-2xl bg-emeraldBrand-600 hover:bg-emeraldBrand-700 text-white text-[15px] font-bold transition-colors">ذخیره عادت</button>
+          <button id="deleteHabitBtn" type="button" class="hidden h-12 px-4 rounded-2xl bg-rose-50 text-rose-700 hover:bg-rose-100 text-[13px] font-bold">حذف</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- BOTTOM SHEET: VARIABLE DAILY LOG -->
+  <div id="logSheet" class="fixed inset-0 z-50 hidden items-end justify-center bg-[#0F1B17]/40 backdrop-blur-[2px]">
+    <div class="bg-white w-full max-w-md rounded-t-[28px] px-5 pt-3 pb-6 sheet-enter">
+      <div class="w-11 h-1.5 rounded-full bg-[#DCE5E1] mx-auto mb-4"></div>
+      <div class="flex items-center justify-between mb-1">
+        <h2 id="logSheetTitle" class="text-[16px] font-bold text-[#1B2522]">ثبت مقدار امروز</h2>
+        <button id="closeLogSheetBtn" type="button" aria-label="بستن" class="w-9 h-9 rounded-xl bg-appbg text-[#64736E] flex items-center justify-center">
+          <i data-lucide="x" class="w-5 h-5" stroke-width="1.8"></i>
+        </button>
+      </div>
+      <p id="logSheetSubtitle" class="text-[12px] text-[#64736E] mb-4"></p>
+
+      <form id="logForm" class="space-y-3.5">
+        <div>
+          <label for="logValueInput" class="block text-[13px] font-semibold text-[#44544F] mb-1.5">مقدار انجام‌شده امروز</label>
+          <input id="logValueInput" type="number" min="0" required placeholder="مثلاً ۱۵" class="w-full h-12 bg-appbg rounded-2xl px-4 text-[16px] font-bold focus:outline-none focus:ring-2 focus:ring-emeraldBrand-600/30 focus:bg-white" />
+        </div>
+        <div>
+          <label for="logNoteInput" class="block text-[13px] font-semibold text-[#44544F] mb-1.5">یادداشت کوتاه (اختیاری)</label>
+          <input id="logNoteInput" type="text" placeholder="مثلاً فصل سوم کتاب یا سوره ملک" class="w-full h-11 bg-appbg rounded-2xl px-4 text-[14px] focus:outline-none focus:ring-2 focus:ring-emeraldBrand-600/30 focus:bg-white" />
+        </div>
+        <button type="submit" class="w-full h-12 rounded-2xl bg-emeraldBrand-600 hover:bg-emeraldBrand-700 text-white text-[15px] font-bold transition-colors">ثبت گزارش امروز</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- BOTTOM SHEET: THEME PICKER -->
+  <div id="themeSheet" class="fixed inset-0 z-50 hidden items-end justify-center bg-[#0F1B17]/40 backdrop-blur-[2px]">
+    <div class="bg-white w-full max-w-md rounded-t-[28px] px-5 pt-3 pb-6 sheet-enter">
+      <div class="w-11 h-1.5 rounded-full bg-[#DCE5E1] mx-auto mb-4"></div>
+      <div class="flex items-center justify-between mb-2">
+        <h2 class="text-[16px] font-bold text-[#1B2522]">انتخاب تم ظاهری</h2>
+        <button id="closeThemeSheetBtn" type="button" aria-label="بستن" class="w-9 h-9 rounded-xl bg-appbg text-[#64736E] flex items-center justify-center">
+          <i data-lucide="x" class="w-5 h-5" stroke-width="1.8"></i>
+        </button>
+      </div>
+      <p id="themeSheetOwnerNote" class="text-[12px] text-[#64736E] mb-4"></p>
+      <div id="sheetThemeList" class="space-y-2"></div>
+    </div>
+  </div>
+
+  <!-- SNACKBAR -->
+  <div id="snackbar" class="fixed bottom-20 inset-x-0 z-50 hidden justify-center px-4 pointer-events-none">
+    <div class="pointer-events-auto bg-[#18221F] text-white rounded-2xl px-4 py-3 text-[13px] shadow-xl max-w-sm w-full text-center">
+      <span id="snackbarText"></span>
+    </div>
+  </div>
+
+  <script src="js/data-store.js"></script>
+  <script src="js/habit-service.js"></script>
+  <script src="js/reminder-engine.js"></script>
+  <script src="js/ui-renderer.js"></script>
+  <script>
+    if ('serviceWorker' in navigator && window.location.protocol === 'https:') {
+      window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => {}); });
+    }
+  </script>
+</body>
+</html>

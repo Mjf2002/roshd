@@ -1,0 +1,27 @@
+{
+  "name": "رشد — حیات در رشد جریان دارد",
+  "short_name": "رشد",
+  "description": "اپلیکیشن پیگیری عادت‌های روزانه برای رشد متقابل زوجین",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "dir": "rtl",
+  "lang": "fa",
+  "theme_color": "#0A6C58",
+  "background_color": "#F4F7F6",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

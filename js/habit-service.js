@@ -182,12 +182,314 @@ window.HabitService = (function (Store) {
     Store.persist();
   }
 
+  function getCheerPresets() {
+    const data = Store.getData();
+    if (!Array.isArray(data.cheerPresets) || !data.cheerPresets.length) {
+      data.cheerPresets = ['آفرین، خدا قوت!', 'ادامه بده، افتخار می‌کنم بهت', 'دعای خیرم همراهت'];
+    }
+    return data.cheerPresets;
+  }
+
+  function addCheerPreset(text) {
+    const clean = (text || '').trim();
+    if (!clean) return false;
+    const list = getCheerPresets();
+    if (!list.includes(clean)) {
+      list.push(clean);
+      Store.persist();
+    }
+    return true;
+  }
+
+  function removeCheerPreset(index) {
+    const list = getCheerPresets();
+    if (index < 0 || index >= list.length || list.length <= 1) return false;
+    list.splice(index, 1);
+    Store.persist();
+    return true;
+  }
+
   function updatePairCode(newCode) {
     const clean = (newCode || '').trim().toUpperCase();
     if (!clean) return false;
     Store.getData().pairCode = clean;
     Store.persist();
     return true;
+  }
+
+  // --- Jalali (Solar Hijri) Calendar & Monthly/Yearly Analytics ---
+  const JALALI_MONTHS = [
+    'فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور',
+    'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'
+  ];
+
+  function gregorianToJalali(gy, gm, gd) {
+    const g_d_m = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
+    const gy2 = gm > 2 ? gy + 1 : gy;
+    let days =
+      355666 +
+      365 * gy +
+      Math.floor((gy2 + 3) / 4) -
+      Math.floor((gy2 + 99) / 100) +
+      Math.floor((gy2 + 399) / 400) +
+      gd +
+      g_d_m[gm - 1];
+    let jy = -1595 + 33 * Math.floor(days / 12053);
+    days %= 12053;
+    jy += 4 * Math.floor(days / 1461);
+    days %= 1461;
+    if (days > 365) {
+      jy += Math.floor((days - 1) / 365);
+      days = (days - 1) % 365;
+    }
+    const jm = days < 186 ? 1 + Math.floor(days / 31) : 7 + Math.floor((days - 186) / 30);
+    const jd = 1 + (days < 186 ? days % 31 : (days - 186) % 30);
+    return { jy, jm, jd };
+  }
+
+  function jalaliToGregorian(jy, jm, jd) {
+    const jyAdj = jy + 1595;
+    let days =
+      -355668 +
+      365 * jyAdj +
+      Math.floor(jyAdj / 33) * 8 +
+      Math.floor(((jyAdj % 33) + 3) / 4) +
+      jd +
+      (jm < 7 ? (jm - 1) * 31 : (jm - 7) * 30 + 186);
+    let gy = 400 * Math.floor(days / 146097);
+    days %= 146097;
+    if (days > 36524) {
+      gy += 100 * Math.floor(--days / 36524);
+      days %= 36524;
+      if (days >= 365) days++;
+    }
+    gy += 4 * Math.floor(days / 1461);
+    days %= 1461;
+    if (days > 365) {
+      gy += Math.floor((days - 1) / 365);
+      days = (days - 1) % 365;
+    }
+    let gd = days + 1;
+    const isLeapG = (gy % 4 === 0 && gy % 100 !== 0) || gy % 400 === 0;
+    const sal_a = [0, 31, isLeapG ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    let gm = 1;
+    while (gm <= 12 && gd > sal_a[gm]) {
+      gd -= sal_a[gm];
+      gm++;
+    }
+    return { gy, gm, gd };
+  }
+
+  function getJalaliMonthLength(jy, jm) {
+    if (jm <= 6) return 31;
+    if (jm <= 11) return 30;
+    const g = jalaliToGregorian(jy, 12, 30);
+    const back = gregorianToJalali(g.gy, g.gm, g.gd);
+    return back.jm === 12 && back.jd === 30 ? 30 : 29;
+  }
+
+  function jalaliToDateKey(jy, jm, jd) {
+    const g = jalaliToGregorian(jy, jm, jd);
+    return `${g.gy}-${String(g.gm).padStart(2, '0')}-${String(g.gd).padStart(2, '0')}`;
+  }
+
+  function getCurrentJalali() {
+    const now = new Date();
+    return gregorianToJalali(now.getFullYear(), now.getMonth() + 1, now.getDate());
+  }
+
+  function getJalaliMonthName(jm) {
+    return JALALI_MONTHS[(jm - 1 + 12) % 12] || '';
+  }
+
+  function getMonthlyReport(userId, jy, jm, filterHabitId) {
+    const allHabits = getHabitsForUser(userId);
+    const habits = filterHabitId && filterHabitId !== 'all'
+      ? allHabits.filter((h) => h.id === filterHabitId)
+      : allHabits;
+    const totalDays = getJalaliMonthLength(jy, jm);
+    const todayKey = Store.getOffsetDateKey(0);
+
+    // Saturday = 0, Sunday = 1, ..., Friday = 6
+    const firstG = jalaliToGregorian(jy, jm, 1);
+    const firstJsDay = new Date(firstG.gy, firstG.gm - 1, firstG.gd).getDay();
+    const startOffset = (firstJsDay + 1) % 7;
+
+    const days = [];
+    let activeDays = 0;
+    let perfectDays = 0;
+    let elapsedDays = 0;
+    let sumPercent = 0;
+    let bestStreak = 0;
+    let curStreak = 0;
+
+    const habitStatsMap = {};
+    habits.forEach((h) => {
+      habitStatsMap[h.id] = {
+        habit: h,
+        completedDays: 0,
+        activeDays: 0,
+        totalValue: 0
+      };
+    });
+
+    for (let jd = 1; jd <= totalDays; jd++) {
+      const dateKey = jalaliToDateKey(jy, jm, jd);
+      const isFuture = dateKey > todayKey;
+      const isToday = dateKey === todayKey;
+      let completed = 0;
+      let anyActivity = false;
+
+      if (!isFuture) {
+        elapsedDays++;
+        habits.forEach((h) => {
+          const log = getLog(h.id, userId, dateKey);
+          const val = Number(log.value) || 0;
+          const done = isHabitCompleted(h, log);
+          if (val > 0) {
+            anyActivity = true;
+            habitStatsMap[h.id].activeDays++;
+            habitStatsMap[h.id].totalValue += val;
+          }
+          if (done) {
+            completed++;
+            habitStatsMap[h.id].completedDays++;
+          }
+        });
+      }
+
+      const percent = !isFuture && habits.length > 0 ? Math.round((completed / habits.length) * 100) : 0;
+      if (!isFuture) {
+        sumPercent += percent;
+        if (anyActivity) activeDays++;
+        if (habits.length > 0 && completed === habits.length) {
+          perfectDays++;
+          curStreak++;
+          if (curStreak > bestStreak) bestStreak = curStreak;
+        } else {
+          curStreak = 0;
+        }
+      }
+
+      days.push({
+        jd,
+        dateKey,
+        isFuture,
+        isToday,
+        completed,
+        total: habits.length,
+        percent,
+        anyActivity
+      });
+    }
+
+    const avgPercent = elapsedDays > 0 ? Math.round(sumPercent / elapsedDays) : 0;
+    const habitBreakdown = habits.map((h) => {
+      const st = habitStatsMap[h.id];
+      const rate = elapsedDays > 0 ? Math.round((st.completedDays / elapsedDays) * 100) : 0;
+      return {
+        habit: h,
+        completedDays: st.completedDays,
+        activeDays: st.activeDays,
+        totalValue: st.totalValue,
+        rate
+      };
+    });
+
+    return {
+      jy,
+      jm,
+      monthName: getJalaliMonthName(jm),
+      totalDays,
+      elapsedDays,
+      startOffset,
+      days,
+      activeDays,
+      perfectDays,
+      avgPercent,
+      bestStreak,
+      habitBreakdown
+    };
+  }
+
+  function getYearlyReport(userId, jy, filterHabitId) {
+    const allHabits = getHabitsForUser(userId);
+    const habits = filterHabitId && filterHabitId !== 'all'
+      ? allHabits.filter((h) => h.id === filterHabitId)
+      : allHabits;
+
+    const months = [];
+    let totalActiveDays = 0;
+    let totalPerfectDays = 0;
+    let totalElapsedDays = 0;
+    let weightedPercentSum = 0;
+    let bestMonth = null;
+
+    const yearlyHabitTotals = {};
+    habits.forEach((h) => {
+      yearlyHabitTotals[h.id] = {
+        habit: h,
+        completedDays: 0,
+        activeDays: 0,
+        totalValue: 0
+      };
+    });
+
+    for (let jm = 1; jm <= 12; jm++) {
+      const mRep = getMonthlyReport(userId, jy, jm, filterHabitId);
+      months.push({
+        jm,
+        monthName: mRep.monthName,
+        shortName: mRep.monthName.slice(0, 3),
+        avgPercent: mRep.avgPercent,
+        activeDays: mRep.activeDays,
+        perfectDays: mRep.perfectDays,
+        elapsedDays: mRep.elapsedDays
+      });
+
+      totalActiveDays += mRep.activeDays;
+      totalPerfectDays += mRep.perfectDays;
+      totalElapsedDays += mRep.elapsedDays;
+      weightedPercentSum += mRep.avgPercent * mRep.elapsedDays;
+
+      if (mRep.elapsedDays > 0 && mRep.activeDays > 0) {
+        if (!bestMonth || mRep.avgPercent > bestMonth.avgPercent) {
+          bestMonth = { jm, monthName: mRep.monthName, avgPercent: mRep.avgPercent };
+        }
+      }
+
+      mRep.habitBreakdown.forEach((hb) => {
+        if (yearlyHabitTotals[hb.habit.id]) {
+          yearlyHabitTotals[hb.habit.id].completedDays += hb.completedDays;
+          yearlyHabitTotals[hb.habit.id].activeDays += hb.activeDays;
+          yearlyHabitTotals[hb.habit.id].totalValue += hb.totalValue;
+        }
+      });
+    }
+
+    const avgPercent = totalElapsedDays > 0 ? Math.round(weightedPercentSum / totalElapsedDays) : 0;
+    const habitBreakdown = habits.map((h) => {
+      const st = yearlyHabitTotals[h.id];
+      const rate = totalElapsedDays > 0 ? Math.round((st.completedDays / totalElapsedDays) * 100) : 0;
+      return {
+        habit: h,
+        completedDays: st.completedDays,
+        activeDays: st.activeDays,
+        totalValue: st.totalValue,
+        rate
+      };
+    });
+
+    return {
+      jy,
+      months,
+      totalActiveDays,
+      totalPerfectDays,
+      totalElapsedDays,
+      avgPercent,
+      bestMonth,
+      habitBreakdown
+    };
   }
 
   return {
@@ -206,6 +508,13 @@ window.HabitService = (function (Store) {
     getDailySummary,
     getWeeklySeries,
     sendCheer,
-    updatePairCode
+    getCheerPresets,
+    addCheerPreset,
+    removeCheerPreset,
+    updatePairCode,
+    getCurrentJalali,
+    getJalaliMonthName,
+    getMonthlyReport,
+    getYearlyReport
   };
 })(window.RoshdStore);

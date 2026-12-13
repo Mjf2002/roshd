@@ -185,12 +185,6 @@
   <!-- SCREEN 2: MAIN APPLICATION -->
   <div id="mainApp" class="hidden min-h-screen max-w-md mx-auto flex-col bg-appbg pb-24">
     <div class="px-4 pt-3.5 space-y-3.5">
-      <!-- Top Couple Space Switcher -->
-      <div class="pill-track p-1 rounded-2xl grid grid-cols-2 gap-1">
-        <button id="switchU1Btn" type="button" class="h-9 px-3 rounded-xl text-[12px] font-bold"></button>
-        <button id="switchU2Btn" type="button" class="h-9 px-3 rounded-xl text-[12px] font-semibold"></button>
-      </div>
-
       <!-- Brand Row -->
       <header class="flex items-center justify-between gap-2">
         <div class="flex items-center gap-2.5 min-w-0">
@@ -252,7 +246,64 @@
         </div>
       </div>
 
-      <!-- PANEL 2: PARTNER PROGRESS -->
+      <!-- PANEL 2: MONTHLY & YEARLY STATS -->
+      <div id="panel-stats" class="hidden space-y-3.5">
+        <section class="bg-white rounded-[22px] p-4 card-soft space-y-3">
+          <div class="grid grid-cols-2 gap-1.5 bg-appbg p-1 rounded-2xl">
+            <button id="statsSelfBtn" type="button" class="h-9 rounded-xl text-[12px] font-bold">خودم</button>
+            <button id="statsPartnerBtn" type="button" class="h-9 rounded-xl text-[12px] font-bold">همسرم</button>
+          </div>
+
+          <div class="grid grid-cols-2 gap-1.5 bg-appbg p-1 rounded-2xl">
+            <button id="statsMonthBtn" type="button" class="h-9 rounded-xl text-[13px] font-bold">نمای ماهانه</button>
+            <button id="statsYearBtn" type="button" class="h-9 rounded-xl text-[13px] font-bold">نمای سالانه</button>
+          </div>
+
+          <div class="flex items-center justify-between gap-2 pt-1">
+            <button id="statsPrevBtn" type="button" aria-label="دوره قبل" class="w-9 h-9 rounded-xl bg-appbg hover:bg-emeraldBrand-50 text-[#1D2623] flex items-center justify-center transition-colors">
+              <i data-lucide="chevron-right" class="w-5 h-5" stroke-width="2"></i>
+            </button>
+            <div id="statsPeriodLabel" class="text-[15px] font-extrabold text-[#1B2522]">—</div>
+            <button id="statsNextBtn" type="button" aria-label="دوره بعد" class="w-9 h-9 rounded-xl bg-appbg hover:bg-emeraldBrand-50 text-[#1D2623] flex items-center justify-center transition-colors">
+              <i data-lucide="chevron-left" class="w-5 h-5" stroke-width="2"></i>
+            </button>
+          </div>
+
+          <div>
+            <select id="statsHabitFilter" aria-label="فیلتر عادت" class="w-full h-10 px-3 rounded-xl bg-appbg border border-[#DDE7E2] text-[13px] font-semibold text-[#1B2522] outline-none focus:border-emeraldBrand-600"></select>
+          </div>
+        </section>
+
+        <!-- KPI Summary Row -->
+        <section class="grid grid-cols-3 gap-2">
+          <div class="bg-white rounded-[20px] p-3 card-soft text-center">
+            <div id="statsKpi1Val" class="text-[17px] font-extrabold text-emeraldBrand-700">۰٪</div>
+            <div id="statsKpi1Lbl" class="text-[11px] text-[#64736E] mt-0.5">میانگین</div>
+          </div>
+          <div class="bg-white rounded-[20px] p-3 card-soft text-center">
+            <div id="statsKpi2Val" class="text-[17px] font-extrabold text-[#1B2522]">۰ روز</div>
+            <div id="statsKpi2Lbl" class="text-[11px] text-[#64736E] mt-0.5">روزهای فعال</div>
+          </div>
+          <div class="bg-white rounded-[20px] p-3 card-soft text-center">
+            <div id="statsKpi3Val" class="text-[17px] font-extrabold text-amber-700">—</div>
+            <div id="statsKpi3Lbl" class="text-[11px] text-[#64736E] mt-0.5">بیشترین پیاپی</div>
+          </div>
+        </section>
+
+        <!-- Calendar Heatmap / 12-Month Chart -->
+        <section class="bg-white rounded-[22px] p-4 card-soft">
+          <div id="statsVisualContainer"></div>
+          <div id="statsDayDetail" class="hidden mt-3 pt-3 border-t border-[#EDF3F0]"></div>
+        </section>
+
+        <!-- Per-Habit Breakdown -->
+        <section class="bg-white rounded-[22px] p-4 card-soft">
+          <h3 class="text-[14px] font-bold text-[#1B2522] mb-3">عملکرد به تفکیک هر عادت</h3>
+          <div id="statsHabitBreakdown" class="space-y-2.5"></div>
+        </section>
+      </div>
+
+      <!-- PANEL 3: PARTNER PROGRESS -->
       <div id="panel-partner" class="hidden space-y-3.5">
         <section class="hero-gradient rounded-[26px] p-5 text-white shadow-lg shadow-emeraldBrand-700/15 space-y-3">
           <div class="flex items-center justify-between">
@@ -275,13 +326,16 @@
         </section>
 
         <!-- Send Encouragement -->
-        <section class="bg-white rounded-2xl p-4 card-soft space-y-2.5">
+        <section class="bg-white rounded-2xl p-4 card-soft space-y-3">
           <h3 class="text-[13px] font-bold text-[#33443F]">ارسال پیام دلگرمی به همسر</h3>
-          <div id="partnerCheersRow" class="flex flex-wrap gap-2">
-            <button type="button" data-cheer="آفرین، خدا قوت!" class="px-3 py-1.5 rounded-xl bg-emeraldBrand-50 text-emeraldBrand-800 text-[12px] font-bold hover:bg-emeraldBrand-100 transition-colors">آفرین، خدا قوت</button>
-            <button type="button" data-cheer="ادامه بده، افتخار می‌کنم بهت" class="px-3 py-1.5 rounded-xl bg-emeraldBrand-50 text-emeraldBrand-800 text-[12px] font-bold hover:bg-emeraldBrand-100 transition-colors">افتخار می‌کنم بهت</button>
-            <button type="button" data-cheer="دعای خیرم همراهت" class="px-3 py-1.5 rounded-xl bg-emeraldBrand-50 text-emeraldBrand-800 text-[12px] font-bold hover:bg-emeraldBrand-100 transition-colors">دعای خیرم همراهت</button>
-          </div>
+          <div id="partnerCheersRow" class="flex flex-wrap gap-2"></div>
+          <form id="customCheerForm" class="space-y-2 pt-1 border-t border-[#EDF3F0]">
+            <input id="customCheerInput" type="text" maxlength="120" placeholder="جمله دلگرمی دلخواه بنویسید..." class="w-full h-10 px-3 rounded-xl bg-appbg border border-[#DDE7E2] text-[13px] text-[#1B2522] outline-none focus:border-emeraldBrand-600" />
+            <div class="flex items-center gap-2">
+              <button type="submit" class="flex-1 h-9 rounded-xl bg-emeraldBrand-600 hover:bg-emeraldBrand-700 text-white text-[12px] font-bold transition-colors">ارسال پیام</button>
+              <button id="saveCheerPresetBtn" type="button" class="h-9 px-3 rounded-xl bg-emeraldBrand-50 hover:bg-emeraldBrand-100 text-emeraldBrand-800 text-[12px] font-bold transition-colors shrink-0">+ افزودن به آماده</button>
+            </div>
+          </form>
         </section>
 
         <!-- Partner Habits Detail -->
@@ -396,22 +450,26 @@
 
     <!-- Bottom Navigation -->
     <nav aria-label="ناوبری برنامه" class="fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#E3ECE8]">
-      <div class="max-w-md mx-auto grid grid-cols-4 h-16 px-1">
+      <div class="max-w-md mx-auto grid grid-cols-5 h-16 px-1">
         <button type="button" data-tab="today" class="nav-tab-btn flex flex-col items-center justify-center gap-1">
           <i data-lucide="sprout" class="w-5 h-5" stroke-width="1.8"></i>
           <span class="text-[11px]">امروز</span>
         </button>
+        <button type="button" data-tab="stats" class="nav-tab-btn flex flex-col items-center justify-center gap-1">
+          <i data-lucide="bar-chart-3" class="w-5 h-5" stroke-width="1.8"></i>
+          <span class="text-[11px]">گزارش‌ها</span>
+        </button>
         <button type="button" data-tab="partner" class="nav-tab-btn flex flex-col items-center justify-center gap-1">
           <i data-lucide="users" class="w-5 h-5" stroke-width="1.8"></i>
-          <span class="text-[11px]">پیشرفت همسر</span>
+          <span class="text-[11px]">همسر</span>
         </button>
         <button type="button" data-tab="reminders" class="nav-tab-btn flex flex-col items-center justify-center gap-1">
           <i data-lucide="bell" class="w-5 h-5" stroke-width="1.8"></i>
-          <span class="text-[11px]">یادآوری‌ها</span>
+          <span class="text-[11px]">یادآوری</span>
         </button>
         <button type="button" data-tab="settings" class="nav-tab-btn flex flex-col items-center justify-center gap-1">
           <i data-lucide="sliders-horizontal" class="w-5 h-5" stroke-width="1.8"></i>
-          <span class="text-[11px]">اتصال و تنظیم</span>
+          <span class="text-[11px]">تنظیمات</span>
         </button>
       </div>
     </nav>

@@ -81,15 +81,22 @@ window.RoshdUI = (function (Store, Service, Reminders) {
     }
   }
 
+  const curJalali = Service.getCurrentJalali();
   const uiState = {
-    activeTab: 'today', // 'today' | 'partner' | 'reminders' | 'settings'
+    activeTab: 'today', // 'today' | 'stats' | 'partner' | 'reminders' | 'settings'
     selectedDate: Store.getOffsetDateKey(0),
     filter: 'all', // 'all' | 'shared' | 'positive' | 'negative'
     logTargetHabitId: null,
     formPolarity: 'positive',
     formScope: 'shared',
     formMetric: 'boolean',
-    deferredInstallPrompt: null
+    deferredInstallPrompt: null,
+    statsPeriod: 'month', // 'month' | 'year'
+    statsTarget: 'self', // 'self' | 'partner'
+    statsYear: curJalali.jy,
+    statsMonth: curJalali.jm,
+    statsHabitId: 'all',
+    statsSelectedDay: null
   };
 
   let snackTimer = null;
@@ -136,29 +143,16 @@ window.RoshdUI = (function (Store, Service, Reminders) {
     const uid = data.activeUserId;
     const partnerId = Service.getPartnerId(uid);
 
-    // Profile switcher pills
-    const btnU1 = document.getElementById('switchU1Btn');
-    const btnU2 = document.getElementById('switchU2Btn');
-    btnU1.textContent = data.profiles.u1.name;
-    btnU2.textContent = data.profiles.u2.name;
-
-    if (uid === 'u1') {
-      btnU1.className = 'h-9 px-3 rounded-xl text-[12px] font-bold bg-emeraldBrand-600 text-white shadow-sm transition-colors truncate';
-      btnU2.className = 'h-9 px-3 rounded-xl text-[12px] font-semibold text-[#50645E] hover:text-[#192420] transition-colors truncate';
-    } else {
-      btnU2.className = 'h-9 px-3 rounded-xl text-[12px] font-bold bg-emeraldBrand-600 text-white shadow-sm transition-colors truncate';
-      btnU1.className = 'h-9 px-3 rounded-xl text-[12px] font-semibold text-[#50645E] hover:text-[#192420] transition-colors truncate';
-    }
-
-    // Sync dot
+    // Sync dot & active user label (profile locked per device)
     const dot = document.getElementById('syncDot');
     const lbl = document.getElementById('syncStatusLabel');
+    const myName = data.profiles[uid].name;
     if (Store.isCloudConnected()) {
       dot.className = 'w-2 h-2 rounded-full bg-emerald-500 inline-block';
-      lbl.textContent = `متصل به گیت‌هاب · ${data.pairCode}`;
+      lbl.textContent = `${myName} · متصل به گیت‌هاب`;
     } else {
       dot.className = 'w-2 h-2 rounded-full bg-amber-400 inline-block';
-      lbl.textContent = `ذخیره محلی · کد زوج ${data.pairCode}`;
+      lbl.textContent = `${myName} · ذخیره محلی`;
     }
 
     // Latest cheer from partner
@@ -214,7 +208,7 @@ window.RoshdUI = (function (Store, Service, Reminders) {
   }
 
   function renderTabsVisibility() {
-    const tabs = ['today', 'partner', 'reminders', 'settings'];
+    const tabs = ['today', 'stats', 'partner', 'reminders', 'settings'];
     tabs.forEach((t) => {
       document.getElementById(`panel-${t}`).classList.toggle('hidden', uiState.activeTab !== t);
     });
@@ -371,6 +365,214 @@ window.RoshdUI = (function (Store, Service, Reminders) {
       .join('');
   }
 
+  function renderStatsPanel() {
+    const data = Store.getData();
+    const selfId = data.activeUserId;
+    const partnerId = Service.getPartnerId(selfId);
+    const targetUserId = uiState.statsTarget === 'partner' ? partnerId : selfId;
+    const selfName = data.profiles[selfId].name;
+    const partnerName = data.profiles[partnerId].name;
+
+    // Person toggle buttons
+    const selfBtn = document.getElementById('statsSelfBtn');
+    const partnerBtn = document.getElementById('statsPartnerBtn');
+    selfBtn.textContent = selfName;
+    partnerBtn.textContent = partnerName;
+    selfBtn.className = `h-9 rounded-xl text-[12px] font-bold transition-colors truncate px-2 ${
+      uiState.statsTarget === 'self' ? 'bg-emeraldBrand-600 text-white shadow-sm' : 'text-[#52635E] hover:bg-appbg'
+    }`;
+    partnerBtn.className = `h-9 rounded-xl text-[12px] font-bold transition-colors truncate px-2 ${
+      uiState.statsTarget === 'partner' ? 'bg-emeraldBrand-600 text-white shadow-sm' : 'text-[#52635E] hover:bg-appbg'
+    }`;
+
+    // Period toggle buttons
+    const monthBtn = document.getElementById('statsMonthBtn');
+    const yearBtn = document.getElementById('statsYearBtn');
+    monthBtn.className = `h-9 rounded-xl text-[13px] font-bold transition-colors ${
+      uiState.statsPeriod === 'month' ? 'bg-white text-emeraldBrand-700 shadow-sm' : 'text-[#64736E]'
+    }`;
+    yearBtn.className = `h-9 rounded-xl text-[13px] font-bold transition-colors ${
+      uiState.statsPeriod === 'year' ? 'bg-white text-emeraldBrand-700 shadow-sm' : 'text-[#64736E]'
+    }`;
+
+    // Habit filter dropdown
+    const userHabits = Service.getHabitsForUser(targetUserId);
+    if (uiState.statsHabitId !== 'all' && !userHabits.some((h) => h.id === uiState.statsHabitId)) {
+      uiState.statsHabitId = 'all';
+    }
+    const habitSelect = document.getElementById('statsHabitFilter');
+    habitSelect.innerHTML =
+      `<option value="all">همه عادت‌ها (${fmt(userHabits.length)})</option>` +
+      userHabits
+        .map((h) => `<option value="${esc(h.id)}" ${uiState.statsHabitId === h.id ? 'selected' : ''}>${esc(h.title)}</option>`)
+        .join('');
+
+    const periodLabelEl = document.getElementById('statsPeriodLabel');
+    const visualContainer = document.getElementById('statsVisualContainer');
+    const breakdownContainer = document.getElementById('statsHabitBreakdown');
+    const dayDetailBox = document.getElementById('statsDayDetail');
+
+    if (uiState.statsPeriod === 'month') {
+      const rep = Service.getMonthlyReport(targetUserId, uiState.statsYear, uiState.statsMonth, uiState.statsHabitId);
+      periodLabelEl.textContent = `${rep.monthName} ${toFaDigits(rep.jy)}`;
+
+      document.getElementById('statsKpi1Val').textContent = `${fmt(rep.avgPercent)}٪`;
+      document.getElementById('statsKpi1Lbl').textContent = 'میانگین ماهانه';
+      document.getElementById('statsKpi2Val').textContent = `${fmt(rep.activeDays)} روز`;
+      document.getElementById('statsKpi2Lbl').textContent = 'روزهای فعال';
+      document.getElementById('statsKpi3Val').textContent = `${fmt(rep.bestStreak)} روز`;
+      document.getElementById('statsKpi3Lbl').textContent = 'بیشترین پیاپی';
+
+      const weekHeaders = ['ش', 'ی', 'د', 'س', 'چ', 'پ', 'ج'];
+      let gridHtml = `<div class="grid grid-cols-7 gap-1.5 text-center mb-2">
+        ${weekHeaders.map((w) => `<div class="text-[11px] font-bold text-[#758580]">${w}</div>`).join('')}
+      </div><div class="grid grid-cols-7 gap-1.5">`;
+
+      for (let i = 0; i < rep.startOffset; i++) {
+        gridHtml += `<div class="h-9"></div>`;
+      }
+
+      rep.days.forEach((d) => {
+        let cellCls = 'bg-appbg text-[#64736E]';
+        if (d.isFuture) {
+          cellCls = 'bg-[#F4F7F5] text-[#B4C2BD]';
+        } else if (d.percent === 100 && d.total > 0) {
+          cellCls = 'bg-emeraldBrand-600 text-white font-bold shadow-sm';
+        } else if (d.percent >= 50) {
+          cellCls = 'bg-emeraldBrand-500/70 text-white font-bold';
+        } else if (d.percent > 0 || d.anyActivity) {
+          cellCls = 'bg-emeraldBrand-50 text-emeraldBrand-700 font-bold border border-emeraldBrand-600/25';
+        }
+
+        const todayRing = d.isToday ? 'ring-2 ring-offset-1 ring-emeraldBrand-600' : '';
+        const selRing = uiState.statsSelectedDay === d.dateKey ? 'ring-2 ring-[#1D2623]' : '';
+
+        gridHtml += `
+          <button
+            type="button"
+            data-stats-day="${d.dateKey}"
+            ${d.isFuture ? 'disabled' : ''}
+            class="h-9 rounded-xl text-[12px] flex flex-col items-center justify-center transition-all ${cellCls} ${todayRing} ${selRing} ${d.isFuture ? 'cursor-default' : 'cursor-pointer hover:opacity-90'}"
+            title="${fmt(d.jd)} ${rep.monthName} — ${fmt(d.percent)}٪"
+          >
+            <span>${fmt(d.jd)}</span>
+          </button>
+        `;
+      });
+
+      gridHtml += `</div>
+      <div class="flex items-center justify-between mt-3 pt-2.5 border-t border-[#EDF3F0] text-[11px] text-[#64736E]">
+        <span>کمتر</span>
+        <div class="flex items-center gap-1.5">
+          <span class="w-3.5 h-3.5 rounded bg-appbg border border-[#DCE5E1]" title="۰٪"></span>
+          <span class="w-3.5 h-3.5 rounded bg-emeraldBrand-50 border border-emeraldBrand-600/25" title="جزئی"></span>
+          <span class="w-3.5 h-3.5 rounded bg-emeraldBrand-500/70" title="بیش از ۵۰٪"></span>
+          <span class="w-3.5 h-3.5 rounded bg-emeraldBrand-600" title="۱۰۰٪ کامل"></span>
+        </div>
+        <span>کامل</span>
+      </div>`;
+
+      visualContainer.innerHTML = gridHtml;
+
+      // Selected day detail bar
+      const selDayObj = rep.days.find((d) => d.dateKey === uiState.statsSelectedDay && !d.isFuture);
+      if (selDayObj) {
+        dayDetailBox.classList.remove('hidden');
+        dayDetailBox.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <div class="text-[13px] font-bold text-[#1B2522]">${fmt(selDayObj.jd)} ${rep.monthName} ${toFaDigits(rep.jy)}</div>
+              <div class="text-[12px] text-[#64736E] mt-0.5">${fmt(selDayObj.completed)} از ${fmt(selDayObj.total)} عادت کامل (${fmt(selDayObj.percent)}٪)</div>
+            </div>
+            ${
+              targetUserId === selfId
+                ? `<button type="button" data-jump-date="${selDayObj.dateKey}" class="h-8 px-3 rounded-xl bg-emeraldBrand-600 text-white text-[12px] font-bold shrink-0">ویرایش این روز</button>`
+                : ''
+            }
+          </div>
+        `;
+      } else {
+        dayDetailBox.classList.add('hidden');
+      }
+
+      renderStatsBreakdown(breakdownContainer, rep.habitBreakdown);
+    } else {
+      const rep = Service.getYearlyReport(targetUserId, uiState.statsYear, uiState.statsHabitId);
+      periodLabelEl.textContent = `سال ${toFaDigits(rep.jy)}`;
+      dayDetailBox.classList.add('hidden');
+
+      document.getElementById('statsKpi1Val').textContent = `${fmt(rep.avgPercent)}٪`;
+      document.getElementById('statsKpi1Lbl').textContent = 'میانگین سالانه';
+      document.getElementById('statsKpi2Val').textContent = `${fmt(rep.totalActiveDays)} روز`;
+      document.getElementById('statsKpi2Lbl').textContent = 'مجموع روز فعال';
+      document.getElementById('statsKpi3Val').textContent = rep.bestMonth ? rep.bestMonth.monthName : '—';
+      document.getElementById('statsKpi3Lbl').textContent = 'بهترین ماه';
+
+      visualContainer.innerHTML = `
+        <div class="text-[12px] text-[#64736E] mb-3">برای دیدن تقویم جزئیات، روی هر ماه ضربه بزنید:</div>
+        <div class="grid grid-cols-6 gap-2 items-end">
+          ${rep.months
+            .map((m) => {
+              const barH = Math.max(8, Math.round((m.avgPercent / 100) * 68));
+              const hasData = m.elapsedDays > 0 && m.activeDays > 0;
+              return `
+                <button
+                  type="button"
+                  data-stats-open-month="${m.jm}"
+                  class="flex flex-col items-center gap-1 group"
+                  title="${m.monthName}: ${fmt(m.avgPercent)}٪ (${fmt(m.activeDays)} روز فعال)"
+                >
+                  <span class="text-[10px] font-bold ${hasData ? 'text-emeraldBrand-700' : 'text-[#9BA9A4]'}">${hasData ? fmt(m.avgPercent) + '٪' : '۰'}</span>
+                  <div class="w-full h-[70px] rounded-xl bg-appbg flex items-end p-1 group-hover:ring-1 group-hover:ring-emeraldBrand-600/40 transition-all">
+                    <div class="w-full rounded-lg transition-all ${
+                      m.avgPercent >= 75 ? 'bg-emeraldBrand-600' : m.avgPercent > 0 ? 'bg-emeraldBrand-500/75' : 'bg-[#D6E1DD]'
+                    }" style="height:${barH}px"></div>
+                  </div>
+                  <span class="text-[10px] font-semibold text-[#52635E] truncate w-full text-center">${m.shortName}</span>
+                </button>
+              `;
+            })
+            .join('')}
+        </div>
+      `;
+
+      renderStatsBreakdown(breakdownContainer, rep.habitBreakdown);
+    }
+  }
+
+  function renderStatsBreakdown(container, items) {
+    if (!items.length) {
+      container.innerHTML = `<div class="text-center py-5 text-[13px] text-[#6D7C77]">عادتی برای نمایش آمار وجود ندارد.</div>`;
+      return;
+    }
+    container.innerHTML = items
+      .map((item) => {
+        const h = item.habit;
+        const isNeg = h.polarity === 'negative';
+        const totalDisplay =
+          h.metricType === 'boolean'
+            ? `${fmt(item.completedDays)} روز کامل`
+            : `مجموع: ${fmt(item.totalValue)} ${esc(h.unit)} (${fmt(item.completedDays)} روز کامل)`;
+        return `
+          <div class="p-3 rounded-2xl bg-appbg/80 space-y-2">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-[13px] font-bold text-[#1B2522] truncate">${esc(h.title)}</div>
+                <div class="text-[11px] text-[#64736E] mt-0.5">${totalDisplay}</div>
+              </div>
+              <span class="text-[12px] font-bold px-2 py-0.5 rounded-lg shrink-0 ${
+                item.rate >= 70 ? 'bg-emeraldBrand-50 text-emeraldBrand-700' : isNeg ? 'bg-rose-50 text-rose-700' : 'bg-white text-[#52635E]'
+              }">${fmt(item.rate)}٪</span>
+            </div>
+            <div class="h-1.5 rounded-full bg-[#DCE6E2] overflow-hidden">
+              <div class="h-full rounded-full ${isNeg ? 'bg-rose-500' : 'bg-emeraldBrand-600'}" style="width:${item.rate}%"></div>
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
   function renderPartnerPanel() {
     const data = Store.getData();
     const uid = data.activeUserId;
@@ -378,6 +580,25 @@ window.RoshdUI = (function (Store, Service, Reminders) {
     const partnerName = data.profiles[partnerId].name;
     const partnerSummary = Service.getDailySummary(partnerId, uiState.selectedDate);
     const partnerWeek = Service.getWeeklySeries(partnerId);
+    const presets = Service.getCheerPresets();
+    const cheersRow = document.getElementById('partnerCheersRow');
+    if (cheersRow) {
+      cheersRow.innerHTML = presets
+        .map(
+          (text, idx) => `
+            <div class="inline-flex items-center rounded-xl bg-emeraldBrand-50 text-emeraldBrand-800 overflow-hidden">
+              <button type="button" data-cheer="${esc(text)}" class="px-3 py-1.5 text-[12px] font-bold hover:bg-emeraldBrand-100 transition-colors">${esc(text)}</button>
+              ${
+                presets.length > 1
+                  ? `<button type="button" data-del-cheer-preset="${idx}" aria-label="حذف جمله آماده" class="px-2 py-1.5 text-[12px] text-emeraldBrand-700/60 hover:text-rose-600 hover:bg-rose-50 transition-colors">×</button>`
+                  : ''
+              }
+            </div>
+          `
+        )
+        .join('');
+    }
+
     const partnerHabits = Service.getHabitsForUser(partnerId);
 
     document.getElementById('partnerNameHeading').textContent = `پیشرفت ${partnerName}`;
@@ -625,6 +846,7 @@ window.RoshdUI = (function (Store, Service, Reminders) {
       renderTopBarAndHero();
       renderTabsVisibility();
       if (uiState.activeTab === 'today') renderTodayPanel();
+      if (uiState.activeTab === 'stats') renderStatsPanel();
       if (uiState.activeTab === 'partner') renderPartnerPanel();
       if (uiState.activeTab === 'reminders') renderRemindersPanel();
       if (uiState.activeTab === 'settings') { renderSettingsPanel(); renderThemes(); }
@@ -650,19 +872,7 @@ window.RoshdUI = (function (Store, Service, Reminders) {
     document.getElementById('enterU1Btn').addEventListener('click', () => enterAs('u1'));
     document.getElementById('enterU2Btn').addEventListener('click', () => enterAs('u2'));
 
-    // Quick profile switch in header
-    document.getElementById('switchU1Btn').addEventListener('click', () => {
-      Store.getData().activeUserId = 'u1';
-      Store.persist();
-      render();
-      showToast(`فضای ${Store.getData().profiles.u1.name}`);
-    });
-    document.getElementById('switchU2Btn').addEventListener('click', () => {
-      Store.getData().activeUserId = 'u2';
-      Store.persist();
-      render();
-      showToast(`فضای ${Store.getData().profiles.u2.name}`);
-    });
+    // Profile is locked per device (no header switcher)
 
     // Bottom Navigation
     document.querySelectorAll('.nav-tab-btn').forEach((btn) => {
@@ -670,6 +880,78 @@ window.RoshdUI = (function (Store, Service, Reminders) {
         uiState.activeTab = btn.getAttribute('data-tab');
         render();
       });
+    });
+
+    // Stats panel controls
+    document.getElementById('statsSelfBtn').addEventListener('click', () => {
+      uiState.statsTarget = 'self';
+      uiState.statsSelectedDay = null;
+      renderStatsPanel();
+    });
+    document.getElementById('statsPartnerBtn').addEventListener('click', () => {
+      uiState.statsTarget = 'partner';
+      uiState.statsSelectedDay = null;
+      renderStatsPanel();
+    });
+    document.getElementById('statsMonthBtn').addEventListener('click', () => {
+      uiState.statsPeriod = 'month';
+      renderStatsPanel();
+    });
+    document.getElementById('statsYearBtn').addEventListener('click', () => {
+      uiState.statsPeriod = 'year';
+      renderStatsPanel();
+    });
+    document.getElementById('statsHabitFilter').addEventListener('change', (e) => {
+      uiState.statsHabitId = e.target.value;
+      renderStatsPanel();
+    });
+    document.getElementById('statsPrevBtn').addEventListener('click', () => {
+      if (uiState.statsPeriod === 'month') {
+        uiState.statsMonth--;
+        if (uiState.statsMonth < 1) {
+          uiState.statsMonth = 12;
+          uiState.statsYear--;
+        }
+      } else {
+        uiState.statsYear--;
+      }
+      uiState.statsSelectedDay = null;
+      renderStatsPanel();
+    });
+    document.getElementById('statsNextBtn').addEventListener('click', () => {
+      if (uiState.statsPeriod === 'month') {
+        uiState.statsMonth++;
+        if (uiState.statsMonth > 12) {
+          uiState.statsMonth = 1;
+          uiState.statsYear++;
+        }
+      } else {
+        uiState.statsYear++;
+      }
+      uiState.statsSelectedDay = null;
+      renderStatsPanel();
+    });
+    document.getElementById('statsVisualContainer').addEventListener('click', (e) => {
+      const dayBtn = e.target.closest('[data-stats-day]');
+      if (dayBtn && !dayBtn.disabled) {
+        uiState.statsSelectedDay = dayBtn.getAttribute('data-stats-day');
+        renderStatsPanel();
+        return;
+      }
+      const monthBtn = e.target.closest('[data-stats-open-month]');
+      if (monthBtn) {
+        uiState.statsMonth = Number(monthBtn.getAttribute('data-stats-open-month'));
+        uiState.statsPeriod = 'month';
+        uiState.statsSelectedDay = null;
+        renderStatsPanel();
+      }
+    });
+    document.getElementById('statsDayDetail').addEventListener('click', (e) => {
+      const jumpBtn = e.target.closest('[data-jump-date]');
+      if (!jumpBtn) return;
+      uiState.selectedDate = jumpBtn.getAttribute('data-jump-date');
+      uiState.activeTab = 'today';
+      render();
     });
 
     // Week date strip
@@ -795,12 +1077,44 @@ window.RoshdUI = (function (Store, Service, Reminders) {
       showToast('گزارش امروز ثبت شد');
     });
 
-    // Partner cheers
+    // Partner cheers (preset tap, delete preset, custom send, save new preset)
     document.getElementById('partnerCheersRow').addEventListener('click', (e) => {
+      const delBtn = e.target.closest('[data-del-cheer-preset]');
+      if (delBtn) {
+        const idx = Number(delBtn.getAttribute('data-del-cheer-preset'));
+        if (Service.removeCheerPreset(idx)) {
+          renderPartnerPanel();
+          showToast('جمله از لیست آماده حذف شد');
+        }
+        return;
+      }
       const btn = e.target.closest('[data-cheer]');
       if (!btn) return;
       Service.sendCheer(Store.getData().activeUserId, btn.getAttribute('data-cheer'));
-      showToast('پیام دلگرمی برای همسرتان ثبت شد');
+      showToast('پیام دلگرمی برای همسرتان ارسال شد');
+    });
+
+    document.getElementById('customCheerForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const inp = document.getElementById('customCheerInput');
+      const text = inp.value.trim();
+      if (!text) return;
+      Service.sendCheer(Store.getData().activeUserId, text);
+      inp.value = '';
+      showToast('پیام دلگرمی شما ارسال شد');
+    });
+
+    document.getElementById('saveCheerPresetBtn').addEventListener('click', () => {
+      const inp = document.getElementById('customCheerInput');
+      const text = inp.value.trim();
+      if (!text) {
+        showToast('ابتدا جمله دلگرمی را بنویسید');
+        return;
+      }
+      Service.addCheerPreset(text);
+      inp.value = '';
+      renderPartnerPanel();
+      showToast('جمله به پیام‌های آماده اضافه شد');
     });
 
     // Reminders panel actions

@@ -162,6 +162,11 @@ window.RoshdStore = (function () {
           }
         }
       },
+      cheerPresets: [
+        'آفرین، خدا قوت!',
+        'ادامه بده، افتخار می‌کنم بهت',
+        'دعای خیرم همراهت'
+      ],
       cheers: [
         {
           id: 'c-1',
@@ -217,6 +222,7 @@ window.RoshdStore = (function () {
       profiles: data.profiles,
       habits: data.habits,
       logs: data.logs,
+      cheerPresets: data.cheerPresets,
       cheers: data.cheers,
       updatedAt: new Date().toISOString()
     }, null, 2);
@@ -292,6 +298,7 @@ window.RoshdStore = (function () {
         if (Array.isArray(remote.habits)) data.habits = remote.habits;
         if (remote.logs) data.logs = remote.logs;
         if (remote.profiles) data.profiles = remote.profiles;
+        if (Array.isArray(remote.cheerPresets)) data.cheerPresets = remote.cheerPresets;
         if (Array.isArray(remote.cheers)) data.cheers = remote.cheers;
         if (remote.pairCode) data.pairCode = remote.pairCode;
         saveLocal();

@@ -693,17 +693,29 @@ window.RoshdUI = (function (Store, Service, Reminders) {
               <span>${h.polarity === 'negative' ? 'ترک عادت' : 'عادت مثبت'}</span>
             </div>
           </div>
-          <button
-            type="button"
-            data-action="toggle-reminder"
-            data-id="${esc(h.id)}"
-            aria-pressed="${String(Boolean(h.reminderEnabled))}"
-            class="h-9 px-3 rounded-xl text-[12px] font-bold transition-colors shrink-0 ${
-              h.reminderEnabled ? 'bg-emeraldBrand-600 text-white' : 'bg-appbg text-[#64736E]'
-            }"
-          >
-            ${h.reminderEnabled ? 'روشن' : 'خاموش'}
-          </button>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              data-action="export-ics"
+              data-id="${esc(h.id)}"
+              title="ثبت در تقویم/آلارم گوشی (حتی وقتی برنامه بسته است)"
+              class="h-9 px-2.5 rounded-xl bg-emeraldBrand-50 hover:bg-emeraldBrand-100 text-emeraldBrand-700 text-[11px] font-bold inline-flex items-center gap-1 transition-colors"
+            >
+              <i data-lucide="calendar-plus" class="w-3.5 h-3.5" stroke-width="2"></i>
+              <span>تقویم</span>
+            </button>
+            <button
+              type="button"
+              data-action="toggle-reminder"
+              data-id="${esc(h.id)}"
+              aria-pressed="${String(Boolean(h.reminderEnabled))}"
+              class="h-9 px-3 rounded-xl text-[12px] font-bold transition-colors ${
+                h.reminderEnabled ? 'bg-emeraldBrand-600 text-white' : 'bg-appbg text-[#64736E]'
+              }"
+            >
+              ${h.reminderEnabled ? 'روشن' : 'خاموش'}
+            </button>
+          </div>
         </div>
       `
       )
@@ -1135,6 +1147,15 @@ window.RoshdUI = (function (Store, Service, Reminders) {
       );
     });
     document.getElementById('remindersList').addEventListener('click', (e) => {
+      const icsBtn = e.target.closest('[data-action="export-ics"]');
+      if (icsBtn) {
+        const id = icsBtn.getAttribute('data-id');
+        const h = Store.getData().habits.find((x) => x.id === id);
+        if (h && Reminders.downloadIcsFile([h], `roshd-${h.id}.ics`)) {
+          showToast('فایل تقویم دانلود شد؛ آن را باز کنید تا زنگ روزانه ثبت شود');
+        }
+        return;
+      }
       const btn = e.target.closest('[data-action="toggle-reminder"]');
       if (!btn) return;
       const id = btn.getAttribute('data-id');
@@ -1142,7 +1163,19 @@ window.RoshdUI = (function (Store, Service, Reminders) {
       if (!h) return;
       Service.updateHabit(id, { reminderEnabled: !h.reminderEnabled });
       renderRemindersPanel();
+      if (window.lucide) window.lucide.createIcons();
       showToast(!h.reminderEnabled ? 'یادآوری روشن شد' : 'یادآوری خاموش شد');
+    });
+
+    document.getElementById('exportAllIcsBtn').addEventListener('click', () => {
+      const uid = Store.getData().activeUserId;
+      const activeHabits = Service.getHabitsForUser(uid).filter((h) => h.reminderEnabled);
+      if (!activeHabits.length) {
+        showToast('ابتدا یادآوری حداقل یک عادت را روشن کنید');
+        return;
+      }
+      Reminders.downloadIcsFile(activeHabits, 'roshd-daily-reminders.ics');
+      showToast('فایل تقویم همه یادآوری‌ها دانلود شد؛ آن را در تقویم گوشی باز کنید');
     });
 
     // Settings panel: Pair code, SQL copy, Supabase sync, Install PWA, Back to onboarding

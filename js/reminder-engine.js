@@ -25,19 +25,132 @@ window.ReminderEngine = (function () {
     }
   }
 
-  function fireNotification(title, body, onFallback) {
+  function playChime() {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const now = ctx.currentTime;
+      [523.25, 659.25].forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + i * 0.14);
+        gain.gain.setValueAtTime(0.0001, now + i * 0.14);
+        gain.gain.exponentialRampToValueAtTime(0.12, now + i * 0.14 + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.14 + 0.35);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + i * 0.14);
+        osc.stop(now + i * 0.14 + 0.38);
+      });
+    } catch (e) {}
+  }
+
+  async function fireNotification(title, body, onFallback) {
+    playChime();
     if (isSupported() && Notification.permission === 'granted') {
+      const opts = {
+        body: body,
+        icon: './icon-192.png',
+        badge: './icon-192.png',
+        dir: 'rtl',
+        lang: 'fa',
+        vibrate: [200, 100, 200],
+        tag: 'roshd-reminder-' + Date.now()
+      };
+      let shownViaSW = false;
       try {
-        new Notification(title, {
-          body: body,
-          dir: 'rtl',
-          lang: 'fa'
-        });
+        if ('serviceWorker' in navigator) {
+          const reg = await navigator.serviceWorker.getRegistration();
+          if (reg && typeof reg.showNotification === 'function') {
+            await reg.showNotification(title, opts);
+            shownViaSW = true;
+          }
+        }
       } catch (e) {}
+      if (!shownViaSW) {
+        try {
+          new Notification(title, { body: body, dir: 'rtl', lang: 'fa' });
+        } catch (e) {}
+      }
     }
     if (typeof onFallback === 'function') {
       onFallback(title, body);
     }
+  }
+
+  function escapeIcsText(str) {
+    return String(str || '')
+      .split('\\').join('\\\\')
+      .split('\n').join('\\n')
+      .split(',').join('\\,')
+      .split(';').join('\\;');
+  }
+
+  function buildVEvent(habit) {
+    const now = new Date();
+    const parts = (habit.reminderTime || '08:00').split(':');
+    const hh = String(Math.max(0, Math.min(23, Number(parts[0]) || 8))).padStart(2, '0');
+    const mm = String(Math.max(0, Math.min(59, Number(parts[1]) || 0))).padStart(2, '0');
+    const endDate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), Number(hh), Number(mm) + 15);
+    const y = now.getFullYear();
+    const mo = String(now.getMonth() + 1).padStart(2, '0');
+    const da = String(now.getDate()).padStart(2, '0');
+    const ey = endDate.getFullYear();
+    const emo = String(endDate.getMonth() + 1).padStart(2, '0');
+    const eda = String(endDate.getDate()).padStart(2, '0');
+    const ehh = String(endDate.getHours()).padStart(2, '0');
+    const emm = String(endDate.getMinutes()).padStart(2, '0');
+    const dtStart = `${y}${mo}${da}T${hh}${mm}00`;
+    const dtEnd = `${ey}${emo}${eda}T${ehh}${emm}00`;
+    const uid = `roshd-${habit.id}@roshd.app`;
+    const summary = escapeIcsText(`رشد: ${habit.title}`);
+    const desc = escapeIcsText(
+      habit.polarity === 'negative'
+        ? `یادآوری پایبندی به ترک عادت: ${habit.title}`
+        : `زمان انجام عادت روزانه «${habit.title}» رسیده است. حیات در رشد جریان دارد.`
+    );
+    const CRLF = String.fromCharCode(13, 10);
+    return [
+      'BEGIN:VEVENT',
+      `UID:${uid}`,
+      `DTSTART:${dtStart}`,
+      `DTEND:${dtEnd}`,
+      'RRULE:FREQ=DAILY',
+      `SUMMARY:${summary}`,
+      `DESCRIPTION:${desc}`,
+      'BEGIN:VALARM',
+      'TRIGGER:-PT0M',
+      'ACTION:DISPLAY',
+      `DESCRIPTION:${summary}`,
+      'END:VALARM',
+      'END:VEVENT'
+    ].join(CRLF);
+  }
+
+  function downloadIcsFile(habitsList, filename) {
+    if (!habitsList || !habitsList.length) return false;
+    const CRLF = String.fromCharCode(13, 10);
+    const events = habitsList.map(buildVEvent).join(CRLF);
+    const ics = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//Roshd Habit Tracker//FA',
+      'CALSCALE:GREGORIAN',
+      events,
+      'END:VCALENDAR'
+    ].join(CRLF);
+    const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename || 'roshd-reminders.ics';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return true;
   }
 
   function start(getDueHabitsFn, onTriggerFn) {
@@ -69,6 +182,7 @@ window.ReminderEngine = (function () {
     getPermission,
     requestPermission,
     fireNotification,
+    downloadIcsFile,
     start
   };
 })();

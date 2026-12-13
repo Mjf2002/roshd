@@ -715,8 +715,10 @@ window.RoshdUI = (function (Store, Service, Reminders) {
     const reqBtn = document.getElementById('requestNotifBtn');
 
     if (perm === 'granted') {
-      statusText.textContent = 'اعلان‌های مرورگر فعال هستند و در زمان مقرر یادآوری ارسال می‌شود.';
-      reqBtn.textContent = 'اعلان فعال است ✓';
+      statusText.textContent = Reminders.isNativeAndroid()
+        ? 'اعلان مستقل اپلیکیشن اندروید فعال است؛ حتی وقتی برنامه بسته باشد سر ساعت یادآوری می‌شود.'
+        : 'اعلان‌های مرورگر فعال هستند و در زمان مقرر یادآوری ارسال می‌شود.';
+      reqBtn.textContent = Reminders.isNativeAndroid() ? 'اپ اندروید فعال ✓' : 'اعلان فعال است ✓';
       reqBtn.className = 'h-10 px-4 rounded-xl bg-emeraldBrand-50 text-emeraldBrand-700 text-[13px] font-bold';
     } else if (perm === 'denied') {
       statusText.textContent = 'دسترسی اعلان در مرورگر مسدود شده است؛ یادآوری‌ها داخل خود برنامه نمایش داده می‌شوند.';
@@ -908,6 +910,9 @@ window.RoshdUI = (function (Store, Service, Reminders) {
       app.classList.add('flex');
       renderTopBarAndHero();
       renderTabsVisibility();
+      if (typeof Reminders.syncNativeReminders === 'function') {
+        Reminders.syncNativeReminders(Service.getHabitsForUser(data.activeUserId));
+      }
       if (uiState.activeTab === 'today') renderTodayPanel();
       if (uiState.activeTab === 'stats') renderStatsPanel();
       if (uiState.activeTab === 'partner') renderPartnerPanel();

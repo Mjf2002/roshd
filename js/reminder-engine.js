@@ -11,7 +11,30 @@ window.ReminderEngine = (function () {
     return typeof window !== 'undefined' && 'Notification' in window;
   }
 
+  function isNativeAndroid() {
+    return typeof window !== 'undefined' && Boolean(window.RoshdAndroid && typeof window.RoshdAndroid.syncReminders === 'function');
+  }
+
+  function syncNativeReminders(habits) {
+    if (!isNativeAndroid()) return false;
+    try {
+      const payload = (habits || [])
+        .filter((h) => h && h.reminderEnabled && h.reminderTime)
+        .map((h) => ({
+          id: h.id,
+          title: h.title,
+          time: h.reminderTime,
+          polarity: h.polarity || 'positive'
+        }));
+      window.RoshdAndroid.syncReminders(JSON.stringify(payload));
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
   function getPermission() {
+    if (isNativeAndroid()) return 'granted';
     if (!isSupported()) return 'unsupported';
     return Notification.permission;
   }
@@ -48,6 +71,13 @@ window.ReminderEngine = (function () {
   }
 
   async function fireNotification(title, body, onFallback) {
+    if (isNativeAndroid() && typeof window.RoshdAndroid.testNotification === 'function') {
+      try {
+        window.RoshdAndroid.testNotification(title, body);
+      } catch (e) {}
+      if (typeof onFallback === 'function') onFallback(title, body);
+      return;
+    }
     playChime();
     if (isSupported() && Notification.permission === 'granted') {
       const opts = {
@@ -155,6 +185,7 @@ window.ReminderEngine = (function () {
 
   function start(getDueHabitsFn, onTriggerFn) {
     if (timerId) clearInterval(timerId);
+    try { syncNativeReminders(getDueHabitsFn()); } catch (e) {}
     timerId = setInterval(() => {
       const now = new Date();
       const hh = String(now.getHours()).padStart(2, '0');
@@ -181,6 +212,8 @@ window.ReminderEngine = (function () {
     isSupported,
     getPermission,
     requestPermission,
+    isNativeAndroid,
+    syncNativeReminders,
     fireNotification,
     downloadIcsFile,
     start

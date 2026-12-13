@@ -9,6 +9,7 @@ window.RoshdUI = (function (Store, Service, Reminders) {
     { id: 'emerald', name: 'زمردی رشد', desc: 'آرام، گیاهی و متعادل', swatch: '#0A6C58' },
     { id: 'navy', name: 'سرمه‌ای شب', desc: 'رسمی، عمیق و مینیمال', swatch: '#1E3A5F' },
     { id: 'rose', name: 'رز آرام', desc: 'گرم، لطیف و دلنشین', swatch: '#96425B' },
+    { id: 'lilac', name: 'یاسی لطیف', desc: 'روشن، لطیف و دلنشین', swatch: '#8B5CF6' },
     { id: 'lavender', name: 'اسطوخودوس', desc: 'معنوی، آرامش‌بخش و مدرن', swatch: '#59478D' },
     { id: 'olive', name: 'زیتونی خاکی', desc: 'طبیعی، گرم و کلاسیک', swatch: '#4D6241' }
   ];
@@ -30,11 +31,33 @@ window.RoshdUI = (function (Store, Service, Reminders) {
     if (meta && found) meta.setAttribute('content', found.swatch);
   }
 
+  function getUserCheckStyle(uid) {
+    const data = Store.getData();
+    const target = uid || data.activeUserId || 'u1';
+    return (data.profiles[target] && data.profiles[target].checkStyle) === 'heart' ? 'heart' : 'check';
+  }
+
+  function setUserCheckStyle(style) {
+    const data = Store.getData();
+    const uid = data.activeUserId || 'u1';
+    const next = style === 'heart' ? 'heart' : 'check';
+    if (data.profiles[uid]) {
+      data.profiles[uid].checkStyle = next;
+      data.profiles[uid].updatedAt = Date.now();
+      Store.persist();
+    }
+    renderThemes();
+    if (uiState.activeTab === 'today') renderTodayPanel();
+    if (window.lucide) window.lucide.createIcons();
+    showToast(next === 'heart' ? 'نماد تکمیل روی قلب قرمز تنظیم شد' : 'نماد تکمیل روی تیک استاندارد تنظیم شد');
+  }
+
   function setUserTheme(themeId) {
     const data = Store.getData();
     const uid = data.activeUserId || 'u1';
     if (data.profiles[uid]) {
       data.profiles[uid].theme = themeId;
+      data.profiles[uid].updatedAt = Date.now();
       Store.persist();
     }
     applyTheme(themeId);
@@ -79,6 +102,25 @@ window.RoshdUI = (function (Store, Service, Reminders) {
       `
       ).join('');
     }
+    const checkStyle = getUserCheckStyle();
+    ['settingsCheckStyleRow', 'sheetCheckStyleRow'].forEach((elId) => {
+      const box = document.getElementById(elId);
+      if (!box) return;
+      box.innerHTML = `
+        <button type="button" data-pick-check-style="check" class="flex-1 h-9 rounded-xl text-[12px] font-bold flex items-center justify-center gap-1.5 transition-colors ${
+          checkStyle === 'check' ? 'bg-emeraldBrand-600 text-white shadow-sm' : 'bg-appbg text-[#52635E] hover:bg-emeraldBrand-50'
+        }">
+          <i data-lucide="check" class="w-3.5 h-3.5" stroke-width="2.5"></i>
+          <span>تیک استاندارد</span>
+        </button>
+        <button type="button" data-pick-check-style="heart" class="flex-1 h-9 rounded-xl text-[12px] font-bold flex items-center justify-center gap-1.5 transition-colors ${
+          checkStyle === 'heart' ? 'bg-rose-500 text-white shadow-sm' : 'bg-appbg text-[#52635E] hover:bg-rose-50'
+        }">
+          <i data-lucide="heart" class="w-3.5 h-3.5 ${checkStyle === 'heart' ? 'fill-white' : 'fill-rose-500 text-rose-500'}" stroke-width="2"></i>
+          <span>قلب قرمز</span>
+        </button>
+      `;
+    });
   }
 
   const curJalali = Service.getCurrentJalali();
@@ -168,7 +210,6 @@ window.RoshdUI = (function (Store, Service, Reminders) {
 
     // Hero summary card (Today tab)
     const summary = Service.getDailySummary(uid, uiState.selectedDate);
-    const partnerSummary = Service.getDailySummary(partnerId, uiState.selectedDate);
 
     document.getElementById('heroCompletionHeadline').textContent =
       summary.total === 0
@@ -176,9 +217,6 @@ window.RoshdUI = (function (Store, Service, Reminders) {
         : summary.remaining === 0
           ? 'همه عادت‌های امروز تکمیل شد'
           : `${fmt(summary.completed)} از ${fmt(summary.total)} عادت تکمیل شد`;
-
-    document.getElementById('heroPartnerSubtitle').textContent =
-      `پیشرفت ${data.profiles[partnerId].name}: ${fmt(partnerSummary.percent)}٪ (${fmt(partnerSummary.completed)} از ${fmt(partnerSummary.total)})`;
 
     document.getElementById('heroProgressFill').style.transform = `scaleX(${summary.percent / 100})`;
     document.getElementById('heroPercentBadge').textContent = `${fmt(summary.percent)}٪`;
@@ -290,27 +328,32 @@ window.RoshdUI = (function (Store, Service, Reminders) {
           } space-y-3" data-habit-id="${esc(h.id)}">
             <div class="flex items-start justify-between gap-3">
               <div class="flex items-start gap-3 min-w-0 flex-1">
-                ${
-                  h.metricType === 'boolean'
-                    ? `<button
-                        type="button"
-                        data-action="toggle-bool"
-                        data-id="${esc(h.id)}"
-                        aria-label="ثبت تکمیل"
-                        class="mt-0.5 w-7 h-7 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors ${
-                          done
-                            ? 'bg-emeraldBrand-600 border-emeraldBrand-600 text-white'
-                            : isNeg
-                              ? 'border-rose-400 bg-rose-50/40 hover:bg-rose-50'
-                              : 'border-[#B8C7C1] bg-white hover:border-emeraldBrand-600'
-                        }"
-                      >${done ? '<i data-lucide="check" class="w-4 h-4" stroke-width="2.5"></i>' : ''}</button>`
-                    : `<div class="mt-0.5 w-7 h-7 rounded-xl flex items-center justify-center shrink-0 ${
-                        done ? 'bg-emeraldBrand-600 text-white' : isNeg ? 'bg-rose-50 text-rose-600' : 'bg-emeraldBrand-50 text-emeraldBrand-700'
-                      }">
-                        <i data-lucide="${done ? 'check' : h.metricType === 'duration' ? 'clock' : 'book-open'}" class="w-4 h-4" stroke-width="2"></i>
-                      </div>`
-                }
+                ${(() => {
+                  const useHeart = getUserCheckStyle(uid) === 'heart';
+                  if (h.metricType === 'boolean') {
+                    const doneCls = useHeart
+                      ? 'bg-rose-50 border-rose-500 text-rose-600'
+                      : 'bg-emeraldBrand-600 border-emeraldBrand-600 text-white';
+                    const idleCls = isNeg
+                      ? 'border-rose-400 bg-rose-50/40 hover:bg-rose-50'
+                      : 'border-[#B8C7C1] bg-white hover:border-emeraldBrand-600';
+                    const doneIcon = useHeart
+                      ? '<i data-lucide="heart" class="w-4 h-4 fill-rose-500 text-rose-500" stroke-width="2"></i>'
+                      : '<i data-lucide="check" class="w-4 h-4" stroke-width="2.5"></i>';
+                    return `<button type="button" data-action="toggle-bool" data-id="${esc(h.id)}" aria-label="ثبت تکمیل" class="mt-0.5 w-7 h-7 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors ${done ? doneCls : idleCls}">${done ? doneIcon : ''}</button>`;
+                  }
+                  const badgeCls = done
+                    ? (useHeart ? 'bg-rose-50 text-rose-600' : 'bg-emeraldBrand-600 text-white')
+                    : isNeg
+                      ? 'bg-rose-50 text-rose-600'
+                      : 'bg-emeraldBrand-50 text-emeraldBrand-700';
+                  const badgeIcon = done
+                    ? (useHeart
+                        ? '<i data-lucide="heart" class="w-4 h-4 fill-rose-500 text-rose-500" stroke-width="2"></i>'
+                        : '<i data-lucide="check" class="w-4 h-4" stroke-width="2.5"></i>')
+                    : `<i data-lucide="${h.metricType === 'duration' ? 'clock' : 'book-open'}" class="w-4 h-4" stroke-width="2"></i>`;
+                  return `<div class="mt-0.5 w-7 h-7 rounded-xl flex items-center justify-center shrink-0 ${badgeCls}">${badgeIcon}</div>`;
+                })()}
 
                 <div class="min-w-0 flex-1">
                   <div class="flex items-center gap-1.5 flex-wrap">
@@ -403,7 +446,8 @@ window.RoshdUI = (function (Store, Service, Reminders) {
     }`;
 
     // Habit filter dropdown
-    const userHabits = Service.getHabitsForUser(targetUserId);
+    const partnerOnlyShared = uiState.statsTarget === 'partner';
+    const userHabits = Service.getHabitsForUser(targetUserId, partnerOnlyShared);
     if (uiState.statsHabitId !== 'all' && !userHabits.some((h) => h.id === uiState.statsHabitId)) {
       uiState.statsHabitId = 'all';
     }
@@ -420,7 +464,7 @@ window.RoshdUI = (function (Store, Service, Reminders) {
     const dayDetailBox = document.getElementById('statsDayDetail');
 
     if (uiState.statsPeriod === 'month') {
-      const rep = Service.getMonthlyReport(targetUserId, uiState.statsYear, uiState.statsMonth, uiState.statsHabitId);
+      const rep = Service.getMonthlyReport(targetUserId, uiState.statsYear, uiState.statsMonth, uiState.statsHabitId, partnerOnlyShared);
       periodLabelEl.textContent = `${rep.monthName} ${toFaDigits(rep.jy)}`;
 
       document.getElementById('statsKpi1Val').textContent = `${fmt(rep.avgPercent)}٪`;
@@ -504,7 +548,7 @@ window.RoshdUI = (function (Store, Service, Reminders) {
 
       renderStatsBreakdown(breakdownContainer, rep.habitBreakdown);
     } else {
-      const rep = Service.getYearlyReport(targetUserId, uiState.statsYear, uiState.statsHabitId);
+      const rep = Service.getYearlyReport(targetUserId, uiState.statsYear, uiState.statsHabitId, partnerOnlyShared);
       periodLabelEl.textContent = `سال ${toFaDigits(rep.jy)}`;
       dayDetailBox.classList.add('hidden');
 
@@ -585,8 +629,8 @@ window.RoshdUI = (function (Store, Service, Reminders) {
     const uid = data.activeUserId;
     const partnerId = Service.getPartnerId(uid);
     const partnerName = data.profiles[partnerId].name;
-    const partnerSummary = Service.getDailySummary(partnerId, uiState.selectedDate);
-    const partnerWeek = Service.getWeeklySeries(partnerId);
+    const partnerSummary = Service.getDailySummary(partnerId, uiState.selectedDate, true);
+    const partnerWeek = Service.getWeeklySeries(partnerId, true);
     const presets = Service.getCheerPresets();
     const cheersRow = document.getElementById('partnerCheersRow');
     if (cheersRow) {
@@ -606,7 +650,7 @@ window.RoshdUI = (function (Store, Service, Reminders) {
         .join('');
     }
 
-    const partnerHabits = Service.getHabitsForUser(partnerId);
+    const partnerHabits = Service.getHabitsForUser(partnerId, true);
 
     document.getElementById('partnerNameHeading').textContent = `پیشرفت ${partnerName}`;
     document.getElementById('partnerCodeDisplay').textContent = data.pairCode;
@@ -1285,6 +1329,15 @@ window.RoshdUI = (function (Store, Service, Reminders) {
       if (window.lucide) window.lucide.createIcons();
     }
     document.getElementById('settingsThemeGrid').addEventListener('click', handleThemePick);
+    ['settingsCheckStyleRow', 'sheetCheckStyleRow'].forEach((elId) => {
+      const box = document.getElementById(elId);
+      if (!box) return;
+      box.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-pick-check-style]');
+        if (!btn) return;
+        setUserCheckStyle(btn.getAttribute('data-pick-check-style'));
+      });
+    });
     document.getElementById('sheetThemeList').addEventListener('click', (e) => {
       handleThemePick(e);
       if (e.target.closest('[data-pick-theme]')) {

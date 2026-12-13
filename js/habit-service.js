@@ -8,8 +8,9 @@ window.HabitService = (function (Store) {
     return userId === 'u1' ? 'u2' : 'u1';
   }
 
-  function getHabitsForUser(userId) {
+  function getHabitsForUser(userId, sharedOnly) {
     const { habits } = Store.getData();
+    if (sharedOnly) return habits.filter((h) => h.scope === 'shared');
     return habits.filter((h) => h.scope === 'shared' || h.ownerId === userId);
   }
 
@@ -137,8 +138,8 @@ window.HabitService = (function (Store) {
     return streak;
   }
 
-  function getDailySummary(userId, dateKey) {
-    const list = getHabitsForUser(userId);
+  function getDailySummary(userId, dateKey, sharedOnly) {
+    const list = getHabitsForUser(userId, sharedOnly);
     let completed = 0;
     list.forEach((h) => {
       if (isHabitCompleted(h, getLog(h.id, userId, dateKey))) completed++;
@@ -148,9 +149,9 @@ window.HabitService = (function (Store) {
     return { total, completed, remaining: Math.max(0, total - completed), percent };
   }
 
-  function getWeeklySeries(userId) {
+  function getWeeklySeries(userId, sharedOnly) {
     const weekdayNames = ['یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنج‌شنبه', 'جمعه', 'شنبه'];
-    const shortNames = ['یک', 'دو', 'سه', 'چهار', 'پنج', 'جم', 'شن'];
+    const shortNames = ['۱ش', '۲ش', '۳ش', '۴ش', '۵ش', 'جمعه', 'شنبه'];
     const today = new Date();
     const todayKey = Store.formatDateKey(today);
     const yesterday = new Date(today);
@@ -168,7 +169,7 @@ window.HabitService = (function (Store) {
       d.setDate(saturday.getDate() + i);
       const key = Store.formatDateKey(d);
       const isFuture = key > todayKey;
-      const summary = isFuture ? { percent: 0, completed: 0, total: 0 } : getDailySummary(userId, key);
+      const summary = isFuture ? { percent: 0, completed: 0, total: 0 } : getDailySummary(userId, key, sharedOnly);
       const jDate = gregorianToJalali(d.getFullYear(), d.getMonth() + 1, d.getDate());
       result.push({
         dateKey: key,
@@ -322,8 +323,8 @@ window.HabitService = (function (Store) {
     return JALALI_MONTHS[(jm - 1 + 12) % 12] || '';
   }
 
-  function getMonthlyReport(userId, jy, jm, filterHabitId) {
-    const allHabits = getHabitsForUser(userId);
+  function getMonthlyReport(userId, jy, jm, filterHabitId, sharedOnly) {
+    const allHabits = getHabitsForUser(userId, sharedOnly);
     const habits = filterHabitId && filterHabitId !== 'all'
       ? allHabits.filter((h) => h.id === filterHabitId)
       : allHabits;
@@ -432,8 +433,8 @@ window.HabitService = (function (Store) {
     };
   }
 
-  function getYearlyReport(userId, jy, filterHabitId) {
-    const allHabits = getHabitsForUser(userId);
+  function getYearlyReport(userId, jy, filterHabitId, sharedOnly) {
+    const allHabits = getHabitsForUser(userId, sharedOnly);
     const habits = filterHabitId && filterHabitId !== 'all'
       ? allHabits.filter((h) => h.id === filterHabitId)
       : allHabits;
@@ -456,7 +457,7 @@ window.HabitService = (function (Store) {
     });
 
     for (let jm = 1; jm <= 12; jm++) {
-      const mRep = getMonthlyReport(userId, jy, jm, filterHabitId);
+      const mRep = getMonthlyReport(userId, jy, jm, filterHabitId, sharedOnly);
       months.push({
         jm,
         monthName: mRep.monthName,

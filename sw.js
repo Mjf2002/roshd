@@ -1,4 +1,4 @@
-const CACHE_NAME = 'roshd-pwa-v7';
+const CACHE_NAME = 'roshd-pwa-v8';
 const ASSETS = [
   './', './index.html', './manifest.json', './icon-192.png', './icon-512.png',
   './js/data-store.js', './js/habit-service.js', './js/reminder-engine.js', './js/ui-renderer.js'

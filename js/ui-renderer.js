@@ -142,6 +142,184 @@ window.RoshdUI = (function (Store, Service, Reminders) {
   };
 
   let snackTimer = null;
+  const TIMER_STORAGE_KEY = 'roshd_active_timer_v1';
+  let activeTimer = null; // { habitId, userId, dateKey, startedAt, accumulatedMs, paused, targetNotified }
+  let timerTickHandle = null;
+
+  function loadActiveTimer() {
+    try {
+      const raw = localStorage.getItem(TIMER_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.habitId) activeTimer = parsed;
+      }
+    } catch (e) {}
+  }
+
+  function saveActiveTimer() {
+    try {
+      if (activeTimer) {
+        localStorage.setItem(TIMER_STORAGE_KEY, JSON.stringify(activeTimer));
+      } else {
+        localStorage.removeItem(TIMER_STORAGE_KEY);
+      }
+    } catch (e) {}
+  }
+
+  function getTimerElapsedMs() {
+    if (!activeTimer) return 0;
+    const base = Number(activeTimer.accumulatedMs) || 0;
+    if (activeTimer.paused) return base;
+    return base + Math.max(0, Date.now() - (Number(activeTimer.startedAt) || Date.now()));
+  }
+
+  function formatTimerClock(ms) {
+    const totalSec = Math.max(0, Math.floor(ms / 1000));
+    const hrs = Math.floor(totalSec / 3600);
+    const mins = Math.floor((totalSec % 3600) / 60);
+    const secs = totalSec % 60;
+    const p2 = (n) => String(n).padStart(2, '0');
+    const raw = hrs > 0 ? `${p2(hrs)}:${p2(mins)}:${p2(secs)}` : `${p2(mins)}:${p2(secs)}`;
+    return toFaDigits(raw);
+  }
+
+  function renderActiveTimerBanner() {
+    const card = document.getElementById('activeTimerCard');
+    if (!card) return;
+    const data = Store.getData();
+    if (!activeTimer || !data.activeUserId || activeTimer.userId !== data.activeUserId) {
+      card.classList.add('hidden');
+      return;
+    }
+    const habit = data.habits.find((h) => h.id === activeTimer.habitId);
+    if (!habit) {
+      activeTimer = null;
+      saveActiveTimer();
+      card.classList.add('hidden');
+      return;
+    }
+
+    card.classList.remove('hidden');
+    const elapsedMs = getTimerElapsedMs();
+    const elapsedMinsFloat = elapsedMs / 60000;
+    const currentLog = Service.getLog(habit.id, activeTimer.userId, activeTimer.dateKey);
+    const totalWithTimer = (Number(currentLog.value) || 0) + elapsedMinsFloat;
+    const target = Math.max(1, Number(habit.targetValue) || 1);
+    const pct = Math.min(100, Math.round((totalWithTimer / target) * 100));
+
+    if (totalWithTimer >= target && !activeTimer.targetNotified) {
+      activeTimer.targetNotified = true;
+      saveActiveTimer();
+      if (Reminders && typeof Reminders.playChime === 'function') Reminders.playChime();
+      showToast(`هدف ${fmt(target)} دقیقه «${habit.title}» تکمیل شد! می‌توانید تایمر را متوقف و ثبت کنید.`);
+    }
+
+    document.getElementById('timerHabitTitle').textContent = habit.title;
+    document.getElementById('timerClockDisplay').textContent = formatTimerClock(elapsedMs);
+    document.getElementById('timerGoalSub').textContent =
+      totalWithTimer >= target
+        ? `هدف ${fmt(target)} دقیقه تکمیل شد!`
+        : `هدف امروز: ${fmt(target)} دقیقه (ثبت‌شده: ${fmt(currentLog.value)} دقیقه)`;
+    document.getElementById('timerProgressBar').style.transform = `scaleX(${pct / 100})`;
+
+    const pauseBtn = document.getElementById('timerPauseResumeBtn');
+    pauseBtn.textContent = activeTimer.paused ? 'ادامه' : 'مکث';
+  }
+
+  function ensureTimerTicker() {
+    if (timerTickHandle) {
+      clearInterval(timerTickHandle);
+      timerTickHandle = null;
+    }
+    if (activeTimer && !activeTimer.paused) {
+      timerTickHandle = setInterval(() => {
+        renderActiveTimerBanner();
+      }, 1000);
+    }
+  }
+
+  function startHabitTimer(habitId) {
+    const data = Store.getData();
+    const uid = data.activeUserId;
+    if (!uid) return;
+    if (activeTimer && activeTimer.habitId === habitId) {
+      if (activeTimer.paused) {
+        activeTimer.paused = false;
+        activeTimer.startedAt = Date.now();
+        saveActiveTimer();
+        ensureTimerTicker();
+        renderActiveTimerBanner();
+        showToast('تایمر ادامه یافت');
+      } else {
+        const card = document.getElementById('activeTimerCard');
+        if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      return;
+    }
+    if (activeTimer && activeTimer.habitId !== habitId) {
+      stopAndSaveHabitTimer(true);
+    }
+    activeTimer = {
+      habitId,
+      userId: uid,
+      dateKey: uiState.selectedDate,
+      startedAt: Date.now(),
+      accumulatedMs: 0,
+      paused: false,
+      targetNotified: false
+    };
+    saveActiveTimer();
+    ensureTimerTicker();
+    render();
+    const h = data.habits.find((x) => x.id === habitId);
+    showToast(`تایمر «${h ? h.title : ''}» شروع شد`);
+  }
+
+  function togglePauseHabitTimer() {
+    if (!activeTimer) return;
+    if (activeTimer.paused) {
+      activeTimer.paused = false;
+      activeTimer.startedAt = Date.now();
+    } else {
+      activeTimer.accumulatedMs = getTimerElapsedMs();
+      activeTimer.paused = true;
+    }
+    saveActiveTimer();
+    ensureTimerTicker();
+    renderActiveTimerBanner();
+  }
+
+  function stopAndSaveHabitTimer(silentSwitch) {
+    if (!activeTimer) return;
+    const elapsedMs = getTimerElapsedMs();
+    const elapsedSec = Math.floor(elapsedMs / 1000);
+    const { habitId, userId, dateKey } = activeTimer;
+    const habit = Store.getData().habits.find((h) => h.id === habitId);
+
+    activeTimer = null;
+    saveActiveTimer();
+    ensureTimerTicker();
+
+    if (elapsedSec < 1) {
+      render();
+      if (!silentSwitch) showToast('تایمر متوقف شد');
+      return;
+    }
+
+    const addedMins = Math.max(1, Math.round(elapsedSec / 60));
+    Service.incrementDailyLog(habitId, userId, dateKey, addedMins);
+    render();
+    showToast(`${fmt(addedMins)} دقیقه برای «${habit ? habit.title : 'عادت'}» ثبت شد`);
+  }
+
+  function cancelHabitTimer() {
+    if (!activeTimer) return;
+    activeTimer = null;
+    saveActiveTimer();
+    ensureTimerTicker();
+    render();
+    showToast('تایمر لغو شد');
+  }
 
   function fmt(n) {
     return faNum.format(n);
@@ -268,6 +446,7 @@ window.RoshdUI = (function (Store, Service, Reminders) {
   }
 
   function renderTodayPanel() {
+    renderActiveTimerBanner();
     const data = Store.getData();
     const uid = data.activeUserId;
     const partnerId = Service.getPartnerId(uid);
@@ -389,9 +568,25 @@ window.RoshdUI = (function (Store, Service, Reminders) {
                       <div class="h-full rounded-full ${done ? 'bg-emeraldBrand-600' : 'bg-emeraldBrand-500'} transition-[transform] duration-300 origin-right" style="transform: scaleX(${pct / 100})"></div>
                     </div>
                     <div class="flex items-center justify-between gap-2 pt-1">
-                      <div class="flex items-center gap-1.5">
-                        <button type="button" data-action="inc-log" data-step="${stepInc}" data-id="${esc(h.id)}" class="h-8 px-3 rounded-xl bg-emeraldBrand-600 hover:bg-emeraldBrand-700 text-white text-[12px] font-bold transition-colors">+${fmt(stepInc)} ${esc(h.unit)}</button>
-                        <button type="button" data-action="open-log-sheet" data-id="${esc(h.id)}" class="h-8 px-3 rounded-xl bg-emeraldBrand-50 hover:bg-emeraldBrand-100 text-emeraldBrand-800 text-[12px] font-bold transition-colors">ثبت مقدار دلخواه</button>
+                      <div class="flex flex-wrap items-center gap-1.5">
+                        ${
+                          h.metricType === 'duration'
+                            ? `<button type="button" data-action="start-timer" data-id="${esc(h.id)}" class="h-8 px-3 rounded-xl ${
+                                activeTimer && activeTimer.habitId === h.id
+                                  ? 'bg-amber-500 text-white shadow-sm'
+                                  : 'bg-emeraldBrand-600 hover:bg-emeraldBrand-700 text-white'
+                              } text-[12px] font-bold inline-flex items-center gap-1 transition-colors">
+                                <i data-lucide="${activeTimer && activeTimer.habitId === h.id ? 'timer' : 'play'}" class="w-3.5 h-3.5" stroke-width="2.2"></i>
+                                <span>${activeTimer && activeTimer.habitId === h.id ? 'در حال اجرا' : 'شروع تایمر'}</span>
+                              </button>`
+                            : ''
+                        }
+                        <button type="button" data-action="inc-log" data-step="${stepInc}" data-id="${esc(h.id)}" class="h-8 px-3 rounded-xl ${
+                          h.metricType === 'duration'
+                            ? 'bg-emeraldBrand-50 hover:bg-emeraldBrand-100 text-emeraldBrand-800'
+                            : 'bg-emeraldBrand-600 hover:bg-emeraldBrand-700 text-white'
+                        } text-[12px] font-bold transition-colors">+${fmt(stepInc)} ${esc(h.unit)}</button>
+                        <button type="button" data-action="open-log-sheet" data-id="${esc(h.id)}" class="h-8 px-3 rounded-xl bg-appbg hover:bg-emeraldBrand-50 text-[#33443F] text-[12px] font-bold transition-colors">مقدار دلخواه</button>
                       </div>
                       ${log.note ? `<span class="text-[11px] text-[#758580] truncate max-w-[120px]"><bdi>${esc(log.note)}</bdi></span>` : ''}
                     </div>
@@ -1030,6 +1225,11 @@ window.RoshdUI = (function (Store, Service, Reminders) {
       render();
     });
 
+    // Active timer controls
+    document.getElementById('timerPauseResumeBtn').addEventListener('click', togglePauseHabitTimer);
+    document.getElementById('timerStopSaveBtn').addEventListener('click', () => stopAndSaveHabitTimer(false));
+    document.getElementById('timerCancelBtn').addEventListener('click', cancelHabitTimer);
+
     // Filter strip
     document.getElementById('todayFilterStrip').addEventListener('click', (e) => {
       const btn = e.target.closest('[data-filter]');
@@ -1053,6 +1253,8 @@ window.RoshdUI = (function (Store, Service, Reminders) {
         const done = Service.toggleBooleanHabit(id, uid, uiState.selectedDate);
         render();
         showToast(done ? `«${habit.title}» ثبت شد` : 'ثبت امروز لغو شد');
+      } else if (action === 'start-timer') {
+        startHabitTimer(id);
       } else if (action === 'inc-log') {
         const step = Number(btn.getAttribute('data-step')) || 1;
         const val = Service.incrementDailyLog(id, uid, uiState.selectedDate, step);
@@ -1376,6 +1578,8 @@ window.RoshdUI = (function (Store, Service, Reminders) {
 
   function init() {
     Store.load();
+    loadActiveTimer();
+    ensureTimerTicker();
     bindEvents();
     render();
     Store.startSyncPolling(render);

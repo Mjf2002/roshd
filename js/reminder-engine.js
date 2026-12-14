@@ -214,6 +214,7 @@ window.ReminderEngine = (function () {
     requestPermission,
     isNativeAndroid,
     syncNativeReminders,
+    playChime,
     fireNotification,
     downloadIcsFile,
     start

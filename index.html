@@ -572,12 +572,16 @@
           </div>
         </div>
 
-        <div class="bg-appbg rounded-2xl p-3.5 flex items-center justify-between gap-3">
+        <div class="bg-appbg rounded-2xl p-3.5 space-y-2.5">
           <label class="flex items-center gap-2 text-[13px] font-semibold text-[#33443F] cursor-pointer">
             <input id="habitReminderEnabledInput" type="checkbox" class="w-4 h-4 rounded accent-[#0A6C58]" checked />
-            <span>یادآوری روزانه در ساعت:</span>
+            <span>یادآوری روزانه (قابل تنظیم برای چند ساعت):</span>
           </label>
-          <input id="habitReminderTimeInput" dir="ltr" type="time" value="21:00" class="h-9 bg-white rounded-xl px-2.5 text-[13px] font-bold text-[#192420]" />
+          <div id="habitReminderTimesList" class="flex flex-wrap gap-1.5"></div>
+          <div class="flex items-center gap-2">
+            <input id="habitReminderTimeInput" dir="ltr" type="time" value="21:00" class="h-9 flex-1 bg-white rounded-xl px-2.5 text-[13px] font-bold text-[#192420] border border-[#DDE7E2]" />
+            <button id="addHabitReminderTimeBtn" type="button" class="h-9 px-3 rounded-xl bg-emeraldBrand-600 hover:bg-emeraldBrand-700 text-white text-[12px] font-bold shrink-0 transition-colors">+ افزودن ساعت</button>
+          </div>
         </div>
 
         <div class="flex items-center gap-2 pt-1">
@@ -640,10 +644,10 @@
     </div>
   </div>
 
-  <script src="js/data-store.js?v=9"></script>
-  <script src="js/habit-service.js?v=9"></script>
-  <script src="js/reminder-engine.js?v=9"></script>
-  <script src="js/ui-renderer.js?v=9"></script>
+  <script src="js/data-store.js?v=10"></script>
+  <script src="js/habit-service.js?v=10"></script>
+  <script src="js/reminder-engine.js?v=10"></script>
+  <script src="js/ui-renderer.js?v=10"></script>
   <script>
     if ('serviceWorker' in navigator && window.location.protocol === 'https:') {
       window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => {}); });

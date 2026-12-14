@@ -15,17 +15,29 @@ window.ReminderEngine = (function () {
     return typeof window !== 'undefined' && Boolean(window.RoshdAndroid && typeof window.RoshdAndroid.syncReminders === 'function');
   }
 
+  function getHabitTimes(h) {
+    if (!h) return [];
+    if (Array.isArray(h.reminderTimes) && h.reminderTimes.length) {
+      return h.reminderTimes.filter((t) => typeof t === 'string' && t.includes(':'));
+    }
+    return h.reminderTime ? [h.reminderTime] : [];
+  }
+
   function syncNativeReminders(habits) {
     if (!isNativeAndroid()) return false;
     try {
-      const payload = (habits || [])
-        .filter((h) => h && h.reminderEnabled && h.reminderTime)
-        .map((h) => ({
-          id: h.id,
-          title: h.title,
-          time: h.reminderTime,
-          polarity: h.polarity || 'positive'
-        }));
+      const payload = [];
+      (habits || []).forEach((h) => {
+        if (!h || !h.reminderEnabled) return;
+        getHabitTimes(h).forEach((t) => {
+          payload.push({
+            id: `${h.id}#${t}`,
+            title: h.title,
+            time: t,
+            polarity: h.polarity || 'positive'
+          });
+        });
+      });
       window.RoshdAndroid.syncReminders(JSON.stringify(payload));
       return true;
     } catch (e) {
@@ -118,9 +130,9 @@ window.ReminderEngine = (function () {
       .split(';').join('\\;');
   }
 
-  function buildVEvent(habit) {
+  function buildVEvent(habit, specificTime) {
     const now = new Date();
-    const parts = (habit.reminderTime || '08:00').split(':');
+    const parts = (specificTime || habit.reminderTime || '08:00').split(':');
     const hh = String(Math.max(0, Math.min(23, Number(parts[0]) || 8))).padStart(2, '0');
     const mm = String(Math.max(0, Math.min(59, Number(parts[1]) || 0))).padStart(2, '0');
     const endDate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), Number(hh), Number(mm) + 15);
@@ -134,7 +146,7 @@ window.ReminderEngine = (function () {
     const emm = String(endDate.getMinutes()).padStart(2, '0');
     const dtStart = `${y}${mo}${da}T${hh}${mm}00`;
     const dtEnd = `${ey}${emo}${eda}T${ehh}${emm}00`;
-    const uid = `roshd-${habit.id}@roshd.app`;
+    const uid = `roshd-${habit.id}-${hh}${mm}@roshd.app`;
     const summary = escapeIcsText(`رشد: ${habit.title}`);
     const desc = escapeIcsText(
       habit.polarity === 'negative'
@@ -162,7 +174,12 @@ window.ReminderEngine = (function () {
   function downloadIcsFile(habitsList, filename) {
     if (!habitsList || !habitsList.length) return false;
     const CRLF = String.fromCharCode(13, 10);
-    const events = habitsList.map(buildVEvent).join(CRLF);
+    const allEvents = [];
+    habitsList.forEach((h) => {
+      const times = getHabitTimes(h);
+      (times.length ? times : ['08:00']).forEach((t) => allEvents.push(buildVEvent(h, t)));
+    });
+    const events = allEvents.join(CRLF);
     const ics = [
       'BEGIN:VCALENDAR',
       'VERSION:2.0',
@@ -195,15 +212,17 @@ window.ReminderEngine = (function () {
       const habits = getDueHabitsFn();
 
       habits.forEach((h) => {
-        if (!h.reminderEnabled || !h.reminderTime) return;
-        const key = `${dayTag}:${h.id}:${currentHHMM}`;
-        if (h.reminderTime === currentHHMM && !firedToday.has(key)) {
-          firedToday.add(key);
-          const msg = h.polarity === 'negative'
-            ? `یادآوری پایبندی به ترک عادت: ${h.title}`
-            : `زمان انجام عادت «${h.title}» رسیده است`;
-          fireNotification('رشد — یادآوری روزانه', msg, onTriggerFn);
-        }
+        if (!h.reminderEnabled) return;
+        getHabitTimes(h).forEach((t) => {
+          const key = `${dayTag}:${h.id}:${t}`;
+          if (t === currentHHMM && !firedToday.has(key)) {
+            firedToday.add(key);
+            const msg = h.polarity === 'negative'
+              ? `یادآوری پایبندی به ترک عادت: ${h.title}`
+              : `زمان انجام عادت «${h.title}» رسیده است`;
+            fireNotification('رشد — یادآوری روزانه', msg, onTriggerFn);
+          }
+        });
       });
     }, 25000);
   }

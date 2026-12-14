@@ -4,6 +4,27 @@
  * weekly analytics, and couple progress visibility.
  */
 window.HabitService = (function (Store) {
+  function normalizeReminderTimes(timesArr, fallbackTime) {
+    const raw = Array.isArray(timesArr) && timesArr.length ? timesArr : [fallbackTime || '08:00'];
+    const clean = Array.from(
+      new Set(
+        raw
+          .map((t) => String(t || '').trim())
+          .filter((t) => /^\d{1,2}:\d{2}$/.test(t))
+          .map((t) => {
+            const p = t.split(':');
+            return `${String(Number(p[0])).padStart(2, '0')}:${p[1]}`;
+          })
+      )
+    ).sort();
+    return clean.length ? clean : ['08:00'];
+  }
+
+  function getReminderTimes(habit) {
+    if (!habit) return ['08:00'];
+    return normalizeReminderTimes(habit.reminderTimes, habit.reminderTime || '08:00');
+  }
+
   function getPartnerId(userId) {
     return userId === 'u1' ? 'u2' : 'u1';
   }
@@ -85,7 +106,8 @@ window.HabitService = (function (Store) {
       targetValue: metricType === 'boolean' ? 1 : Math.max(1, Number(payload.targetValue) || 1),
       unit: metricType === 'duration' ? 'دقیقه' : metricType === 'boolean' ? 'بار' : (payload.unit || 'صفحه').trim(),
       reminderEnabled: Boolean(payload.reminderEnabled),
-      reminderTime: payload.reminderTime || '08:00',
+      reminderTimes: normalizeReminderTimes(payload.reminderTimes, payload.reminderTime || '08:00'),
+      reminderTime: normalizeReminderTimes(payload.reminderTimes, payload.reminderTime || '08:00')[0],
       category: payload.polarity === 'negative' ? 'ترک عادت' : (payload.category || 'رشد فردی'),
       updatedAt: Date.now()
     };
@@ -107,7 +129,12 @@ window.HabitService = (function (Store) {
       targetValue: metricType === 'boolean' ? 1 : Math.max(1, Number(payload.targetValue) || 1),
       unit: metricType === 'duration' ? 'دقیقه' : metricType === 'boolean' ? 'بار' : (payload.unit || 'صفحه').trim(),
       reminderEnabled: Boolean(payload.reminderEnabled),
-      reminderTime: payload.reminderTime || data.habits[idx].reminderTime,
+      reminderTimes: payload.reminderTimes
+        ? normalizeReminderTimes(payload.reminderTimes, payload.reminderTime || data.habits[idx].reminderTime)
+        : getReminderTimes(data.habits[idx]),
+      reminderTime: (payload.reminderTimes
+        ? normalizeReminderTimes(payload.reminderTimes, payload.reminderTime || data.habits[idx].reminderTime)
+        : getReminderTimes(data.habits[idx]))[0],
       updatedAt: Date.now()
     });
     Store.persist();
@@ -522,6 +549,7 @@ window.HabitService = (function (Store) {
 
   return {
     getPartnerId,
+    getReminderTimes,
     getHabitsForUser,
     getLog,
     isHabitCompleted,

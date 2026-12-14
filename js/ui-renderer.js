@@ -132,6 +132,7 @@ window.RoshdUI = (function (Store, Service, Reminders) {
     formPolarity: 'positive',
     formScope: 'shared',
     formMetric: 'boolean',
+    formReminderTimes: ['21:00'],
     deferredInstallPrompt: null,
     statsPeriod: 'month', // 'month' | 'year'
     statsTarget: 'self', // 'self' | 'partner'
@@ -564,7 +565,7 @@ window.RoshdUI = (function (Store, Service, Reminders) {
                       h.scope === 'shared' ? 'مشترک زوجی' : 'فردی'
                     }</span>
                     ${streak > 0 ? `<span class="text-[11px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-lg">${fmt(streak)} روز پیاپی</span>` : ''}
-                    ${h.reminderEnabled ? `<span class="text-[11px] text-[#758580] inline-flex items-center gap-0.5"><i data-lucide="bell" class="w-3 h-3"></i>${toFaDigits(h.reminderTime)}</span>` : ''}
+                    ${h.reminderEnabled ? `<span class="text-[11px] text-[#758580] inline-flex items-center gap-0.5"><i data-lucide="bell" class="w-3 h-3"></i>${Service.getReminderTimes(h).map(toFaDigits).join(' · ')}</span>` : ''}
                   </div>
                 </div>
               </div>
@@ -953,12 +954,22 @@ window.RoshdUI = (function (Store, Service, Reminders) {
           <div class="min-w-0 flex-1">
             <div class="text-[14px] font-bold text-[#192420] truncate"><bdi>${esc(h.title)}</bdi></div>
             <div class="text-[12px] text-[#6D7C77] mt-0.5 flex items-center gap-2">
-              <span>ساعت ${toFaDigits(h.reminderTime || '۰۸:۰۰')}</span>
+              <span>ساعت ${Service.getReminderTimes(h).map(toFaDigits).join('، ')}</span>
               <span>·</span>
               <span>${h.polarity === 'negative' ? 'ترک عادت' : 'عادت مثبت'}</span>
             </div>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              data-action="edit-reminder-times"
+              data-id="${esc(h.id)}"
+              title="افزودن یا ویرایش ساعت‌های یادآوری"
+              class="h-9 px-2.5 rounded-xl bg-appbg hover:bg-emeraldBrand-50 text-[#33443F] text-[11px] font-bold inline-flex items-center gap-1 transition-colors"
+            >
+              <i data-lucide="clock" class="w-3.5 h-3.5" stroke-width="2"></i>
+              <span>ساعت‌ها</span>
+            </button>
             <button
               type="button"
               data-action="export-ics"
@@ -1040,6 +1051,26 @@ window.RoshdUI = (function (Store, Service, Reminders) {
     unitWrap.classList.toggle('hidden', uiState.formMetric !== 'count');
   }
 
+  function renderFormReminderTimes() {
+    const list = document.getElementById('habitReminderTimesList');
+    if (!list) return;
+    const times = uiState.formReminderTimes || ['08:00'];
+    list.innerHTML = times
+      .map(
+        (t, idx) => `
+        <span class="inline-flex items-center gap-1 bg-white border border-[#DCE6E2] rounded-xl px-2.5 py-1 text-[12px] font-bold text-[#192420]">
+          <span dir="ltr">${toFaDigits(t)}</span>
+          ${
+            times.length > 1
+              ? `<button type="button" data-del-form-time="${idx}" aria-label="حذف ساعت" class="text-[#7B8B86] hover:text-rose-600 px-0.5">×</button>`
+              : ''
+          }
+        </span>
+      `
+      )
+      .join('');
+  }
+
   function openHabitSheet(habit) {
     const sheet = document.getElementById('habitSheet');
     const delBtn = document.getElementById('deleteHabitBtn');
@@ -1049,7 +1080,8 @@ window.RoshdUI = (function (Store, Service, Reminders) {
       document.getElementById('habitTitleInput').value = habit.title;
       document.getElementById('habitTargetInput').value = habit.targetValue || 1;
       document.getElementById('habitUnitInput').value = habit.unit || 'صفحه';
-      document.getElementById('habitReminderTimeInput').value = habit.reminderTime || '08:00';
+      uiState.formReminderTimes = Service.getReminderTimes(habit).slice();
+      document.getElementById('habitReminderTimeInput').value = uiState.formReminderTimes[0] || '08:00';
       document.getElementById('habitReminderEnabledInput').checked = Boolean(habit.reminderEnabled);
       uiState.formPolarity = habit.polarity;
       uiState.formScope = habit.scope;
@@ -1061,6 +1093,7 @@ window.RoshdUI = (function (Store, Service, Reminders) {
       document.getElementById('habitTitleInput').value = '';
       document.getElementById('habitTargetInput').value = '15';
       document.getElementById('habitUnitInput').value = 'صفحه';
+      uiState.formReminderTimes = ['21:00'];
       document.getElementById('habitReminderTimeInput').value = '21:00';
       document.getElementById('habitReminderEnabledInput').checked = true;
       uiState.formPolarity = 'positive';
@@ -1069,6 +1102,7 @@ window.RoshdUI = (function (Store, Service, Reminders) {
       delBtn.classList.add('hidden');
     }
     renderHabitFormControls();
+    renderFormReminderTimes();
     sheet.classList.remove('hidden');
     sheet.classList.add('flex');
     setTimeout(() => document.getElementById('habitTitleInput').focus(), 70);
@@ -1313,6 +1347,28 @@ window.RoshdUI = (function (Store, Service, Reminders) {
       });
     });
 
+    document.getElementById('addHabitReminderTimeBtn').addEventListener('click', () => {
+      const val = document.getElementById('habitReminderTimeInput').value;
+      if (!val) return;
+      if (!Array.isArray(uiState.formReminderTimes)) uiState.formReminderTimes = [];
+      if (uiState.formReminderTimes.includes(val)) {
+        showToast('این ساعت قبلاً اضافه شده است');
+        return;
+      }
+      uiState.formReminderTimes.push(val);
+      uiState.formReminderTimes.sort();
+      renderFormReminderTimes();
+    });
+
+    document.getElementById('habitReminderTimesList').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-del-form-time]');
+      if (!btn) return;
+      const idx = Number(btn.getAttribute('data-del-form-time'));
+      if (uiState.formReminderTimes.length <= 1) return;
+      uiState.formReminderTimes.splice(idx, 1);
+      renderFormReminderTimes();
+    });
+
     document.getElementById('habitForm').addEventListener('submit', (e) => {
       e.preventDefault();
       const id = document.getElementById('habitIdInput').value;
@@ -1324,6 +1380,12 @@ window.RoshdUI = (function (Store, Service, Reminders) {
         targetValue: Number(document.getElementById('habitTargetInput').value) || 1,
         unit: document.getElementById('habitUnitInput').value.trim() || 'صفحه',
         reminderEnabled: document.getElementById('habitReminderEnabledInput').checked,
+        reminderTimes: (function () {
+          const inpVal = document.getElementById('habitReminderTimeInput').value;
+          const arr = Array.isArray(uiState.formReminderTimes) ? uiState.formReminderTimes.slice() : [];
+          if (!arr.length && inpVal) arr.push(inpVal);
+          return arr.length ? arr : ['08:00'];
+        })(),
         reminderTime: document.getElementById('habitReminderTimeInput').value || '08:00'
       };
       if (!payload.title) return;
@@ -1422,6 +1484,13 @@ window.RoshdUI = (function (Store, Service, Reminders) {
       );
     });
     document.getElementById('remindersList').addEventListener('click', (e) => {
+      const editTimesBtn = e.target.closest('[data-action="edit-reminder-times"]');
+      if (editTimesBtn) {
+        const id = editTimesBtn.getAttribute('data-id');
+        const h = Store.getData().habits.find((x) => x.id === id);
+        if (h) openHabitSheet(h);
+        return;
+      }
       const icsBtn = e.target.closest('[data-action="export-ics"]');
       if (icsBtn) {
         const id = icsBtn.getAttribute('data-id');

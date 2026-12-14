@@ -109,6 +109,10 @@ window.HabitService = (function (Store) {
       reminderTimes: normalizeReminderTimes(payload.reminderTimes, payload.reminderTime || '08:00'),
       reminderTime: normalizeReminderTimes(payload.reminderTimes, payload.reminderTime || '08:00')[0],
       category: payload.polarity === 'negative' ? 'ترک عادت' : (payload.category || 'رشد فردی'),
+      penaltyAmount: Math.max(0, Number(payload.penaltyAmount) || 0),
+      penaltyStartDate: Math.max(0, Number(payload.penaltyAmount) || 0) > 0 ? Store.getOffsetDateKey(0) : '',
+      rewardStreakDays: Math.max(0, Number(payload.rewardStreakDays) || 0),
+      rewardTitle: (payload.rewardTitle || '').trim(),
       updatedAt: Date.now()
     };
     data.habits.unshift(habit);
@@ -135,6 +139,22 @@ window.HabitService = (function (Store) {
       reminderTime: (payload.reminderTimes
         ? normalizeReminderTimes(payload.reminderTimes, payload.reminderTime || data.habits[idx].reminderTime)
         : getReminderTimes(data.habits[idx]))[0],
+      penaltyAmount: payload.penaltyAmount !== undefined
+        ? Math.max(0, Number(payload.penaltyAmount) || 0)
+        : (Number(data.habits[idx].penaltyAmount) || 0),
+      penaltyStartDate: (function () {
+        const nextAmt = payload.penaltyAmount !== undefined
+          ? Math.max(0, Number(payload.penaltyAmount) || 0)
+          : (Number(data.habits[idx].penaltyAmount) || 0);
+        if (nextAmt <= 0) return '';
+        return data.habits[idx].penaltyStartDate || Store.getOffsetDateKey(0);
+      })(),
+      rewardStreakDays: payload.rewardStreakDays !== undefined
+        ? Math.max(0, Number(payload.rewardStreakDays) || 0)
+        : (Number(data.habits[idx].rewardStreakDays) || 0),
+      rewardTitle: payload.rewardTitle !== undefined
+        ? (payload.rewardTitle || '').trim()
+        : (data.habits[idx].rewardTitle || ''),
       updatedAt: Date.now()
     });
     Store.persist();
@@ -157,7 +177,7 @@ window.HabitService = (function (Store) {
     const habit = data.habits.find((h) => h.id === habitId);
     if (!habit) return 0;
     let streak = 0;
-    for (let offset = 0; offset < 30; offset++) {
+    for (let offset = 0; offset < 365; offset++) {
       const key = Store.getOffsetDateKey(offset);
       const log = getLog(habitId, userId, key);
       if (isHabitCompleted(habit, log)) {
@@ -547,8 +567,138 @@ window.HabitService = (function (Store) {
     };
   }
 
+  function parseDateKey(key) {
+    const p = String(key || '').split('-');
+    if (p.length !== 3) return null;
+    return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+  }
+
+  function nextDateKey(key) {
+    const d = parseDateKey(key);
+    if (!d) return key;
+    d.setDate(d.getDate() + 1);
+    return Store.formatDateKey(d);
+  }
+
+  function getHabitRewardPenalty(habit, userId) {
+    const data = Store.getData();
+    const penaltyAmount = Math.max(0, Number(habit.penaltyAmount) || 0);
+    const rewardStreakDays = Math.max(0, Number(habit.rewardStreakDays) || 0);
+    const rewardTitle = (habit.rewardTitle || '').trim();
+    const streak = getStreak(habit.id, userId);
+
+    const hasReward = Boolean(rewardTitle && rewardStreakDays > 0);
+    const rewardEarned = hasReward && streak >= rewardStreakDays;
+    const rewardRemaining = hasReward ? Math.max(0, rewardStreakDays - streak) : 0;
+    const rewardPercent = hasReward ? Math.min(100, Math.round((streak / rewardStreakDays) * 100)) : 0;
+
+    const settlement =
+      (data.penaltySettlements &&
+        data.penaltySettlements[userId] &&
+        data.penaltySettlements[userId][habit.id]) ||
+      null;
+
+    let missedDays = 0;
+    const todayKey = Store.getOffsetDateKey(0);
+    const yesterdayKey = Store.getOffsetDateKey(1);
+
+    if (penaltyAmount > 0) {
+      let startKey = habit.penaltyStartDate || todayKey;
+      if (settlement && settlement.settledUntil) {
+        const afterSettle = nextDateKey(settlement.settledUntil);
+        if (afterSettle > startKey) startKey = afterSettle;
+      }
+      if (startKey <= yesterdayKey) {
+        let cursor = startKey;
+        let guard = 0;
+        while (cursor <= yesterdayKey && guard < 366) {
+          if (!isHabitCompleted(habit, getLog(habit.id, userId, cursor))) {
+            missedDays++;
+          }
+          cursor = nextDateKey(cursor);
+          guard++;
+        }
+      }
+    }
+
+    const unpaidPenalty = missedDays * penaltyAmount;
+    const totalSettled = Number(settlement && settlement.totalSettled) || 0;
+
+    return {
+      hasRule: penaltyAmount > 0 || hasReward,
+      penaltyAmount,
+      missedDays,
+      unpaidPenalty,
+      totalSettled,
+      hasReward,
+      rewardStreakDays,
+      rewardTitle,
+      streak,
+      rewardEarned,
+      rewardRemaining,
+      rewardPercent
+    };
+  }
+
+  function getAccountabilitySummary(userId, sharedOnly) {
+    const habits = getHabitsForUser(userId, sharedOnly);
+    let totalUnpaidPenalty = 0;
+    let totalSettledPenalty = 0;
+    let totalMissedDays = 0;
+    let earnedRewardsCount = 0;
+    const items = [];
+
+    habits.forEach((h) => {
+      const st = getHabitRewardPenalty(h, userId);
+      if (!st.hasRule) return;
+      totalUnpaidPenalty += st.unpaidPenalty;
+      totalSettledPenalty += st.totalSettled;
+      totalMissedDays += st.missedDays;
+      if (st.rewardEarned) earnedRewardsCount++;
+      items.push({ habit: h, status: st });
+    });
+
+    return {
+      totalUnpaidPenalty,
+      totalSettledPenalty,
+      totalMissedDays,
+      earnedRewardsCount,
+      items
+    };
+  }
+
+  function settlePenaltiesForUser(userId, habitId) {
+    const data = Store.getData();
+    if (!data.penaltySettlements) data.penaltySettlements = {};
+    if (!data.penaltySettlements[userId]) data.penaltySettlements[userId] = {};
+    const yesterdayKey = Store.getOffsetDateKey(1);
+    const list = habitId
+      ? getHabitsForUser(userId).filter((h) => h.id === habitId)
+      : getHabitsForUser(userId);
+
+    let settledNow = 0;
+    list.forEach((h) => {
+      const st = getHabitRewardPenalty(h, userId);
+      if (st.unpaidPenalty > 0) {
+        const prev = data.penaltySettlements[userId][h.id] || { totalSettled: 0 };
+        data.penaltySettlements[userId][h.id] = {
+          settledUntil: yesterdayKey,
+          totalSettled: (Number(prev.totalSettled) || 0) + st.unpaidPenalty,
+          updatedAt: Date.now()
+        };
+        settledNow += st.unpaidPenalty;
+      }
+    });
+
+    if (settledNow > 0) Store.persist();
+    return settledNow;
+  }
+
   return {
     getPartnerId,
+    getHabitRewardPenalty,
+    getAccountabilitySummary,
+    settlePenaltiesForUser,
     getReminderTimes,
     getHabitsForUser,
     getLog,

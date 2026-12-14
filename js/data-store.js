@@ -168,6 +168,7 @@ window.RoshdStore = (function () {
         'دعای خیرم همراهت'
       ],
       deletedHabitIds: {},
+      penaltySettlements: {},
       cheers: [
         {
           id: 'c-1',
@@ -228,6 +229,7 @@ window.RoshdStore = (function () {
       profiles: data.profiles,
       habits: data.habits,
       deletedHabitIds: data.deletedHabitIds || {},
+      penaltySettlements: data.penaltySettlements || {},
       logs: data.logs,
       cheerPresets: data.cheerPresets,
       cheers: data.cheers,
@@ -357,6 +359,23 @@ window.RoshdStore = (function () {
       data.cheers = Object.values(byId)
         .sort((a, b) => String(b.id).localeCompare(String(a.id)))
         .slice(0, 12);
+    }
+
+    // 7. Merge penaltySettlements per user -> habit by newest updatedAt
+    if (remote.penaltySettlements && typeof remote.penaltySettlements === 'object') {
+      if (!data.penaltySettlements) data.penaltySettlements = {};
+      Object.keys(remote.penaltySettlements).forEach((uid) => {
+        const rU = remote.penaltySettlements[uid];
+        if (!rU || typeof rU !== 'object') return;
+        if (!data.penaltySettlements[uid]) data.penaltySettlements[uid] = {};
+        Object.keys(rU).forEach((hid) => {
+          const rS = rU[hid];
+          const lS = data.penaltySettlements[uid][hid];
+          if (!lS || (Number(rS && rS.updatedAt) || 0) > (Number(lS && lS.updatedAt) || 0)) {
+            data.penaltySettlements[uid][hid] = rS;
+          }
+        });
+      });
     }
 
     if (remote.pairCode && !data.pairCode) data.pairCode = remote.pairCode;

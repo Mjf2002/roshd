@@ -622,6 +622,26 @@ window.RoshdUI = (function (Store, Service, Reminders) {
                     }
                   </div>`
             }
+            ${(() => {
+              const rp = Service.getHabitRewardPenalty(h, uid);
+              if (!rp.hasRule) return '';
+              const parts = [];
+              if (rp.hasReward) {
+                parts.push(
+                  rp.rewardEarned
+                    ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-100 text-amber-900 font-bold">پاداش آزاد شد: ${esc(rp.rewardTitle)}</span>`
+                    : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-50 text-amber-800 font-semibold">پاداش (${fmt(rp.streak)}/${fmt(rp.rewardStreakDays)} روز): ${esc(rp.rewardTitle)}</span>`
+                );
+              }
+              if (rp.penaltyAmount > 0) {
+                parts.push(
+                  rp.unpaidPenalty > 0
+                    ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-rose-50 text-rose-700 font-bold">جریمه معوق: ${fmt(rp.unpaidPenalty)} تومان</span>`
+                    : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-appbg text-[#64736E] font-medium">جریمه غیبت: ${fmt(rp.penaltyAmount)} تومان</span>`
+                );
+              }
+              return `<div class="flex flex-wrap items-center gap-1.5 pt-1.5 border-t border-[#F0F5F3] text-[11px]">${parts.join('')}</div>`;
+            })()}
           </article>
         `;
       })
@@ -802,6 +822,74 @@ window.RoshdUI = (function (Store, Service, Reminders) {
 
       renderStatsBreakdown(breakdownContainer, rep.habitBreakdown);
     }
+
+    renderAccountabilityBox(targetUserId, partnerOnlyShared, targetUserId === selfId);
+  }
+
+  function renderAccountabilityBox(targetUserId, sharedOnly, canSettle) {
+    const box = document.getElementById('statsAccountabilityBox');
+    if (!box) return;
+    const acc = Service.getAccountabilitySummary(targetUserId, sharedOnly);
+    if (!acc.items.length) {
+      box.innerHTML = `<div class="text-[12px] text-[#6D7C77] leading-relaxed">هنوز برای هیچ عادتی پاداش یا جریمه تعریف نکرده‌اید. هنگام ایجاد یا ویرایش عادت می‌توانید مبلغ جریمه روزانه و پاداش استمرار (مثلاً چله ۴۰ روزه) تعیین کنید.</div>`;
+      return;
+    }
+
+    const headerHtml = `
+      <div class="grid grid-cols-2 gap-2 mb-3">
+        <div class="p-3 rounded-2xl ${acc.totalUnpaidPenalty > 0 ? 'bg-rose-50 border border-rose-200/70' : 'bg-appbg'}">
+          <div class="text-[11px] text-[#64736E]">جریمه تسویه‌نشده</div>
+          <div class="text-[15px] font-extrabold mt-0.5 ${acc.totalUnpaidPenalty > 0 ? 'text-rose-700' : 'text-[#1B2522]'}">${fmt(acc.totalUnpaidPenalty)} تومان</div>
+          ${acc.totalSettledPenalty > 0 ? `<div class="text-[10px] text-[#64736E] mt-0.5">تسویه‌شده قبلی: ${fmt(acc.totalSettledPenalty)} تومان</div>` : ''}
+        </div>
+        <div class="p-3 rounded-2xl bg-amber-50/80 border border-amber-200/60">
+          <div class="text-[11px] text-amber-900/80">پاداش‌های کسب‌شده</div>
+          <div class="text-[15px] font-extrabold text-amber-800 mt-0.5">${fmt(acc.earnedRewardsCount)} پاداش</div>
+          <div class="text-[10px] text-amber-900/70 mt-0.5">بر اساس روزهای مستمر</div>
+        </div>
+      </div>
+      ${
+        canSettle && acc.totalUnpaidPenalty > 0
+          ? `<button type="button" id="settleAllPenaltiesBtn" class="w-full h-9 mb-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-[12px] font-bold transition-colors">ثبت تسویه کل جریمه (${fmt(acc.totalUnpaidPenalty)} تومان)</button>`
+          : ''
+      }
+    `;
+
+    const itemsHtml = acc.items
+      .map(({ habit, status }) => {
+        return `
+          <div class="p-3 rounded-2xl bg-appbg/80 space-y-2">
+            <div class="flex items-start justify-between gap-2">
+              <div class="text-[13px] font-bold text-[#1B2522] truncate">${esc(habit.title)}</div>
+              ${
+                status.unpaidPenalty > 0
+                  ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-rose-100 text-rose-700 shrink-0">${fmt(status.unpaidPenalty)} تومان (${fmt(status.missedDays)} روز)</span>`
+                  : status.penaltyAmount > 0
+                    ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-emeraldBrand-50 text-emeraldBrand-700 shrink-0">بدون جریمه</span>`
+                    : ''
+              }
+            </div>
+            ${
+              status.hasReward
+                ? `<div class="space-y-1">
+                    <div class="flex items-center justify-between text-[11px]">
+                      <span class="font-semibold text-amber-900">پاداش: ${esc(status.rewardTitle)}</span>
+                      <span class="font-bold ${status.rewardEarned ? 'text-emeraldBrand-700' : 'text-amber-800'}">${
+                        status.rewardEarned ? 'کسب شد ✓' : `${fmt(status.streak)} از ${fmt(status.rewardStreakDays)} روز`
+                      }</span>
+                    </div>
+                    <div class="h-1.5 rounded-full bg-amber-100 overflow-hidden">
+                      <div class="h-full rounded-full ${status.rewardEarned ? 'bg-emeraldBrand-600' : 'bg-amber-500'}" style="width:${status.rewardPercent}%"></div>
+                    </div>
+                  </div>`
+                : ''
+            }
+          </div>
+        `;
+      })
+      .join('');
+
+    box.innerHTML = headerHtml + `<div class="space-y-2">${itemsHtml}</div>`;
   }
 
   function renderStatsBreakdown(container, items) {
@@ -1083,6 +1171,9 @@ window.RoshdUI = (function (Store, Service, Reminders) {
       uiState.formReminderTimes = Service.getReminderTimes(habit).slice();
       document.getElementById('habitReminderTimeInput').value = uiState.formReminderTimes[0] || '08:00';
       document.getElementById('habitReminderEnabledInput').checked = Boolean(habit.reminderEnabled);
+      document.getElementById('habitPenaltyAmountInput').value = habit.penaltyAmount || '';
+      document.getElementById('habitRewardDaysInput').value = habit.rewardStreakDays || '';
+      document.getElementById('habitRewardTitleInput').value = habit.rewardTitle || '';
       uiState.formPolarity = habit.polarity;
       uiState.formScope = habit.scope;
       uiState.formMetric = habit.metricType;
@@ -1096,6 +1187,9 @@ window.RoshdUI = (function (Store, Service, Reminders) {
       uiState.formReminderTimes = ['21:00'];
       document.getElementById('habitReminderTimeInput').value = '21:00';
       document.getElementById('habitReminderEnabledInput').checked = true;
+      document.getElementById('habitPenaltyAmountInput').value = '';
+      document.getElementById('habitRewardDaysInput').value = '';
+      document.getElementById('habitRewardTitleInput').value = '';
       uiState.formPolarity = 'positive';
       uiState.formScope = 'shared';
       uiState.formMetric = 'boolean';
@@ -1260,6 +1354,17 @@ window.RoshdUI = (function (Store, Service, Reminders) {
         renderStatsPanel();
       }
     });
+    document.getElementById('statsAccountabilityBox').addEventListener('click', (e) => {
+      const btn = e.target.closest('#settleAllPenaltiesBtn');
+      if (!btn) return;
+      const uid = Store.getData().activeUserId;
+      const settled = Service.settlePenaltiesForUser(uid);
+      if (settled > 0) {
+        render();
+        showToast(`${fmt(settled)} تومان جریمه تسویه شد`);
+      }
+    });
+
     document.getElementById('statsDayDetail').addEventListener('click', (e) => {
       const jumpBtn = e.target.closest('[data-jump-date]');
       if (!jumpBtn) return;
@@ -1386,7 +1491,10 @@ window.RoshdUI = (function (Store, Service, Reminders) {
           if (!arr.length && inpVal) arr.push(inpVal);
           return arr.length ? arr : ['08:00'];
         })(),
-        reminderTime: document.getElementById('habitReminderTimeInput').value || '08:00'
+        reminderTime: document.getElementById('habitReminderTimeInput').value || '08:00',
+        penaltyAmount: Math.max(0, Number(document.getElementById('habitPenaltyAmountInput').value) || 0),
+        rewardStreakDays: Math.max(0, Number(document.getElementById('habitRewardDaysInput').value) || 0),
+        rewardTitle: document.getElementById('habitRewardTitleInput').value.trim()
       };
       if (!payload.title) return;
       if (id) {

@@ -334,6 +334,12 @@
           <h3 class="text-[14px] font-bold text-[#1B2522] mb-3">عملکرد به تفکیک هر عادت</h3>
           <div id="statsHabitBreakdown" class="space-y-2.5"></div>
         </section>
+
+        <!-- Rewards & Penalties Accountability Box -->
+        <section class="bg-white rounded-[22px] p-4 card-soft">
+          <h3 class="text-[14px] font-bold text-[#1B2522] mb-3">حساب پاداش و جریمه</h3>
+          <div id="statsAccountabilityBox"></div>
+        </section>
       </div>
 
       <!-- PANEL 3: PARTNER PROGRESS -->
@@ -584,6 +590,24 @@
           </div>
         </div>
 
+        <div class="bg-appbg rounded-2xl p-3.5 space-y-2.5">
+          <div class="text-[13px] font-bold text-[#33443F]">پاداش و جریمه (اختیاری)</div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label for="habitPenaltyAmountInput" class="block text-[11px] font-semibold text-[#52635E] mb-1">جریمه هر روز غیبت (تومان)</label>
+              <input id="habitPenaltyAmountInput" dir="ltr" type="number" min="0" step="1000" placeholder="مثلاً 50000" class="w-full h-9 bg-white rounded-xl px-2.5 text-[13px] font-semibold text-[#192420] border border-[#DDE7E2]" />
+            </div>
+            <div>
+              <label for="habitRewardDaysInput" class="block text-[11px] font-semibold text-[#52635E] mb-1">روز مستمر برای پاداش</label>
+              <input id="habitRewardDaysInput" dir="ltr" type="number" min="1" max="365" placeholder="مثلاً 40" class="w-full h-9 bg-white rounded-xl px-2.5 text-[13px] font-semibold text-[#192420] border border-[#DDE7E2]" />
+            </div>
+          </div>
+          <div>
+            <label for="habitRewardTitleInput" class="block text-[11px] font-semibold text-[#52635E] mb-1">عنوان یا مبلغ پاداش</label>
+            <input id="habitRewardTitleInput" type="text" maxlength="80" placeholder="مثلاً شام دونفره، خرید کتاب یا ۵۰۰٬۰۰۰ تومان" class="w-full h-9 bg-white rounded-xl px-3 text-[13px] text-[#192420] border border-[#DDE7E2]" />
+          </div>
+        </div>
+
         <div class="flex items-center gap-2 pt-1">
           <button type="submit" class="flex-1 h-12 rounded-2xl bg-emeraldBrand-600 hover:bg-emeraldBrand-700 text-white text-[15px] font-bold transition-colors">ذخیره عادت</button>
           <button id="deleteHabitBtn" type="button" class="hidden h-12 px-4 rounded-2xl bg-rose-50 text-rose-700 hover:bg-rose-100 text-[13px] font-bold">حذف</button>
@@ -644,10 +668,10 @@
     </div>
   </div>
 
-  <script src="js/data-store.js?v=10"></script>
-  <script src="js/habit-service.js?v=10"></script>
-  <script src="js/reminder-engine.js?v=10"></script>
-  <script src="js/ui-renderer.js?v=10"></script>
+  <script src="js/data-store.js?v=11"></script>
+  <script src="js/habit-service.js?v=11"></script>
+  <script src="js/reminder-engine.js?v=11"></script>
+  <script src="js/ui-renderer.js?v=11"></script>
   <script>
     if ('serviceWorker' in navigator && window.location.protocol === 'https:') {
       window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => {}); });

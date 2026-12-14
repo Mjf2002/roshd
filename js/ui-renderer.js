@@ -183,6 +183,23 @@ window.RoshdUI = (function (Store, Service, Reminders) {
     return toFaDigits(raw);
   }
 
+  function formatDurationValue(minsVal) {
+    const totalSec = Math.max(0, Math.round((Number(minsVal) || 0) * 60));
+    const m = Math.floor(totalSec / 60);
+    const s = totalSec % 60;
+    if (totalSec === 0) return '۰ دقیقه';
+    if (m === 0) return `${fmt(s)} ثانیه`;
+    if (s === 0) return `${fmt(m)} دقیقه`;
+    return `${fmt(m)} دقیقه و ${fmt(s)} ثانیه`;
+  }
+
+  function formatHabitLogged(habit, val) {
+    if (habit && habit.metricType === 'duration') {
+      return formatDurationValue(val);
+    }
+    return `${fmt(val)} ${esc(habit.unit)}`;
+  }
+
   function renderActiveTimerBanner() {
     const card = document.getElementById('activeTimerCard');
     if (!card) return;
@@ -219,7 +236,7 @@ window.RoshdUI = (function (Store, Service, Reminders) {
     document.getElementById('timerGoalSub').textContent =
       totalWithTimer >= target
         ? `هدف ${fmt(target)} دقیقه تکمیل شد!`
-        : `هدف امروز: ${fmt(target)} دقیقه (ثبت‌شده: ${fmt(currentLog.value)} دقیقه)`;
+        : `هدف امروز: ${fmt(target)} دقیقه (ثبت‌شده: ${formatDurationValue(currentLog.value)})`;
     document.getElementById('timerProgressBar').style.transform = `scaleX(${pct / 100})`;
 
     const pauseBtn = document.getElementById('timerPauseResumeBtn');
@@ -306,10 +323,10 @@ window.RoshdUI = (function (Store, Service, Reminders) {
       return;
     }
 
-    const addedMins = Math.max(1, Math.round(elapsedSec / 60));
-    Service.incrementDailyLog(habitId, userId, dateKey, addedMins);
+    const exactMins = elapsedSec / 60;
+    Service.incrementDailyLog(habitId, userId, dateKey, exactMins);
     render();
-    showToast(`${fmt(addedMins)} دقیقه برای «${habit ? habit.title : 'عادت'}» ثبت شد`);
+    showToast(`${formatDurationValue(exactMins)} برای «${habit ? habit.title : 'عادت'}» ثبت شد`);
   }
 
   function cancelHabitTimer() {
@@ -561,7 +578,7 @@ window.RoshdUI = (function (Store, Service, Reminders) {
               h.metricType !== 'boolean'
                 ? `<div class="space-y-2 pt-1">
                     <div class="flex items-center justify-between text-[12px]">
-                      <span class="font-bold text-[#33443F]">${fmt(log.value)} از ${fmt(h.targetValue)} ${esc(h.unit)}</span>
+                      <span class="font-bold text-[#33443F]">${h.metricType === 'duration' ? `${formatDurationValue(log.value)} از ${fmt(h.targetValue)} دقیقه` : `${fmt(log.value)} از ${fmt(h.targetValue)} ${esc(h.unit)}`}</span>
                       <span class="font-bold ${done ? 'text-emeraldBrand-600' : 'text-[#6D7C77]'}">${fmt(pct)}٪</span>
                     </div>
                     <div class="w-full h-2 rounded-full bg-appbg overflow-hidden">
@@ -798,7 +815,7 @@ window.RoshdUI = (function (Store, Service, Reminders) {
         const totalDisplay =
           h.metricType === 'boolean'
             ? `${fmt(item.completedDays)} روز کامل`
-            : `مجموع: ${fmt(item.totalValue)} ${esc(h.unit)} (${fmt(item.completedDays)} روز کامل)`;
+            : `مجموع: ${formatHabitLogged(h, item.totalValue)} (${fmt(item.completedDays)} روز کامل)`;
         return `
           <div class="p-3 rounded-2xl bg-appbg/80 space-y-2">
             <div class="flex items-start justify-between gap-2">

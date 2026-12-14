@@ -25,12 +25,18 @@ window.HabitService = (function (Store) {
   function isHabitCompleted(habit, logEntry) {
     const val = Number(logEntry && logEntry.value) || 0;
     const target = Math.max(1, Number(habit.targetValue) || 1);
+    if (habit && habit.metricType === 'duration') {
+      return Math.round(val * 60) >= Math.round(target * 60);
+    }
     return val >= target;
   }
 
   function getProgressPercent(habit, logEntry) {
     const val = Number(logEntry && logEntry.value) || 0;
     const target = Math.max(1, Number(habit.targetValue) || 1);
+    if (habit && habit.metricType === 'duration') {
+      return Math.min(100, Math.round((Math.round(val * 60) / Math.round(target * 60)) * 100));
+    }
     return Math.min(100, Math.round((val / target) * 100));
   }
 
@@ -53,7 +59,8 @@ window.HabitService = (function (Store) {
 
   function incrementDailyLog(habitId, userId, dateKey, delta) {
     const cur = getLog(habitId, userId, dateKey);
-    const nextVal = Math.max(0, (Number(cur.value) || 0) + Number(delta));
+    const rawNext = Math.max(0, (Number(cur.value) || 0) + Number(delta));
+    const nextVal = Math.round(rawNext * 3600) / 3600;
     setDailyLog(habitId, userId, dateKey, nextVal, cur.note);
     return nextVal;
   }

@@ -564,6 +564,7 @@ window.RoshdUI = (function (Store, Service, Reminders) {
                     <span class="text-[11px] font-semibold px-2 py-0.5 rounded-lg bg-appbg text-[#52635E]">${
                       h.scope === 'shared' ? 'مشترک زوجی' : 'فردی'
                     }</span>
+                    <span class="text-[11px] font-medium px-2 py-0.5 rounded-lg bg-appbg text-[#6D7C77]">شروع: ${esc(Service.formatJalaliDateKey(Service.getHabitStartDate(h)))}</span>
                     ${streak > 0 ? `<span class="text-[11px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-lg">${fmt(streak)} روز پیاپی</span>` : ''}
                     ${h.reminderEnabled ? `<span class="text-[11px] text-[#758580] inline-flex items-center gap-0.5"><i data-lucide="bell" class="w-3 h-3"></i>${Service.getReminderTimes(h).map(toFaDigits).join(' · ')}</span>` : ''}
                   </div>
@@ -910,7 +911,7 @@ window.RoshdUI = (function (Store, Service, Reminders) {
             <div class="flex items-start justify-between gap-2">
               <div class="min-w-0">
                 <div class="text-[13px] font-bold text-[#1B2522] truncate">${esc(h.title)}</div>
-                <div class="text-[11px] text-[#64736E] mt-0.5">${totalDisplay}</div>
+                <div class="text-[11px] text-[#64736E] mt-0.5">شروع: ${esc(Service.formatJalaliDateKey(Service.getHabitStartDate(h)))} · ${totalDisplay}</div>
               </div>
               <span class="text-[12px] font-bold px-2 py-0.5 rounded-lg shrink-0 ${
                 item.rate >= 70 ? 'bg-emeraldBrand-50 text-emeraldBrand-700' : isNeg ? 'bg-rose-50 text-rose-700' : 'bg-white text-[#52635E]'
@@ -997,7 +998,7 @@ window.RoshdUI = (function (Store, Service, Reminders) {
               </div>
               <div class="min-w-0">
                 <div class="text-[14px] font-bold text-[#192420] truncate"><bdi>${esc(h.title)}</bdi></div>
-                <div class="text-[12px] text-[#6D7C77] mt-0.5">${detail}${streak > 0 ? ` · ${fmt(streak)} روز پیاپی` : ''}</div>
+                <div class="text-[12px] text-[#6D7C77] mt-0.5">${detail}${streak > 0 ? ` · ${fmt(streak)} روز پیاپی` : ''} · شروع: ${esc(Service.formatJalaliDateKey(Service.getHabitStartDate(h)))}</div>
               </div>
             </div>
             <span class="text-[11px] font-bold px-2.5 py-1 rounded-xl shrink-0 ${
@@ -1159,6 +1160,39 @@ window.RoshdUI = (function (Store, Service, Reminders) {
       .join('');
   }
 
+  function syncHabitStartDayOptions(jy, jm, selectedDay) {
+    const daySel = document.getElementById('habitStartDaySelect');
+    if (!daySel) return;
+    const maxDays = Service.getJalaliMonthLength(jy, jm);
+    const clamped = Math.min(Math.max(1, Number(selectedDay) || 1), maxDays);
+    let html = '';
+    for (let d = 1; d <= maxDays; d++) {
+      html += `<option value="${d}"${d === clamped ? ' selected' : ''}>${fmt(d)}</option>`;
+    }
+    daySel.innerHTML = html;
+  }
+
+  function setHabitStartDateInputs(dateKey) {
+    const j = Service.dateKeyToJalali(dateKey);
+    const yInp = document.getElementById('habitStartYearInput');
+    const mSel = document.getElementById('habitStartMonthSelect');
+    if (yInp) yInp.value = String(j.jy);
+    if (mSel) mSel.value = String(j.jm);
+    syncHabitStartDayOptions(j.jy, j.jm, j.jd);
+  }
+
+  function readHabitStartDateInputs() {
+    const cur = Service.getCurrentJalali();
+    const yInp = document.getElementById('habitStartYearInput');
+    const mSel = document.getElementById('habitStartMonthSelect');
+    const dSel = document.getElementById('habitStartDaySelect');
+    const jy = Math.min(1450, Math.max(1380, Number(yInp && yInp.value) || cur.jy));
+    const jm = Math.min(12, Math.max(1, Number(mSel && mSel.value) || cur.jm));
+    const maxD = Service.getJalaliMonthLength(jy, jm);
+    const jd = Math.min(maxD, Math.max(1, Number(dSel && dSel.value) || cur.jd));
+    return Service.jalaliToDateKey(jy, jm, jd);
+  }
+
   function openHabitSheet(habit) {
     const sheet = document.getElementById('habitSheet');
     const delBtn = document.getElementById('deleteHabitBtn');
@@ -1171,6 +1205,7 @@ window.RoshdUI = (function (Store, Service, Reminders) {
       uiState.formReminderTimes = Service.getReminderTimes(habit).slice();
       document.getElementById('habitReminderTimeInput').value = uiState.formReminderTimes[0] || '08:00';
       document.getElementById('habitReminderEnabledInput').checked = Boolean(habit.reminderEnabled);
+      setHabitStartDateInputs(Service.getHabitStartDate(habit));
       document.getElementById('habitPenaltyAmountInput').value = habit.penaltyAmount || '';
       document.getElementById('habitRewardDaysInput').value = habit.rewardStreakDays || '';
       document.getElementById('habitRewardTitleInput').value = habit.rewardTitle || '';
@@ -1187,6 +1222,7 @@ window.RoshdUI = (function (Store, Service, Reminders) {
       uiState.formReminderTimes = ['21:00'];
       document.getElementById('habitReminderTimeInput').value = '21:00';
       document.getElementById('habitReminderEnabledInput').checked = true;
+      setHabitStartDateInputs(Store.getOffsetDateKey(0));
       document.getElementById('habitPenaltyAmountInput').value = '';
       document.getElementById('habitRewardDaysInput').value = '';
       document.getElementById('habitRewardTitleInput').value = '';
@@ -1474,6 +1510,19 @@ window.RoshdUI = (function (Store, Service, Reminders) {
       renderFormReminderTimes();
     });
 
+    ['habitStartMonthSelect', 'habitStartYearInput'].forEach((elId) => {
+      const el = document.getElementById(elId);
+      if (el) {
+        el.addEventListener('change', () => {
+          const cur = Service.getCurrentJalali();
+          const jy = Math.min(1450, Math.max(1380, Number(document.getElementById('habitStartYearInput').value) || cur.jy));
+          const jm = Math.min(12, Math.max(1, Number(document.getElementById('habitStartMonthSelect').value) || cur.jm));
+          const jd = Number(document.getElementById('habitStartDaySelect').value) || 1;
+          syncHabitStartDayOptions(jy, jm, jd);
+        });
+      }
+    });
+
     document.getElementById('habitForm').addEventListener('submit', (e) => {
       e.preventDefault();
       const id = document.getElementById('habitIdInput').value;
@@ -1492,6 +1541,7 @@ window.RoshdUI = (function (Store, Service, Reminders) {
           return arr.length ? arr : ['08:00'];
         })(),
         reminderTime: document.getElementById('habitReminderTimeInput').value || '08:00',
+        startDate: readHabitStartDateInputs(),
         penaltyAmount: Math.max(0, Number(document.getElementById('habitPenaltyAmountInput').value) || 0),
         rewardStreakDays: Math.max(0, Number(document.getElementById('habitRewardDaysInput').value) || 0),
         rewardTitle: document.getElementById('habitRewardTitleInput').value.trim()

@@ -590,6 +590,40 @@
           </div>
         </div>
 
+        <div class="bg-appbg rounded-2xl p-3.5 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[13px] font-bold text-[#33443F]">تاریخ شروع عادت (شمسی)</span>
+            <span class="text-[11px] text-[#6D7C77]">قابل تغییر</span>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <div>
+              <label for="habitStartDaySelect" class="block text-[11px] font-semibold text-[#52635E] mb-1">روز</label>
+              <select id="habitStartDaySelect" class="w-full h-9 bg-white rounded-xl px-2 text-[13px] font-semibold text-[#192420] border border-[#DDE7E2]"></select>
+            </div>
+            <div>
+              <label for="habitStartMonthSelect" class="block text-[11px] font-semibold text-[#52635E] mb-1">ماه</label>
+              <select id="habitStartMonthSelect" class="w-full h-9 bg-white rounded-xl px-2 text-[12px] font-semibold text-[#192420] border border-[#DDE7E2]">
+                <option value="1">فروردین</option>
+                <option value="2">اردیبهشت</option>
+                <option value="3">خرداد</option>
+                <option value="4">تیر</option>
+                <option value="5">مرداد</option>
+                <option value="6">شهریور</option>
+                <option value="7">مهر</option>
+                <option value="8">آبان</option>
+                <option value="9">آذر</option>
+                <option value="10">دی</option>
+                <option value="11">بهمن</option>
+                <option value="12">اسفند</option>
+              </select>
+            </div>
+            <div>
+              <label for="habitStartYearInput" class="block text-[11px] font-semibold text-[#52635E] mb-1">سال</label>
+              <input id="habitStartYearInput" dir="ltr" type="number" min="1380" max="1450" class="w-full h-9 bg-white rounded-xl px-2.5 text-[13px] font-semibold text-[#192420] border border-[#DDE7E2]" />
+            </div>
+          </div>
+        </div>
+
         <div class="bg-appbg rounded-2xl p-3.5 space-y-2.5">
           <div class="text-[13px] font-bold text-[#33443F]">پاداش و جریمه (اختیاری)</div>
           <div class="grid grid-cols-2 gap-2">
@@ -668,10 +702,10 @@
     </div>
   </div>
 
-  <script src="js/data-store.js?v=11"></script>
-  <script src="js/habit-service.js?v=11"></script>
-  <script src="js/reminder-engine.js?v=11"></script>
-  <script src="js/ui-renderer.js?v=11"></script>
+  <script src="js/data-store.js?v=12"></script>
+  <script src="js/habit-service.js?v=12"></script>
+  <script src="js/reminder-engine.js?v=12"></script>
+  <script src="js/ui-renderer.js?v=12"></script>
   <script>
     if ('serviceWorker' in navigator && window.location.protocol === 'https:') {
       window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => {}); });

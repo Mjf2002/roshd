@@ -109,6 +109,7 @@ window.HabitService = (function (Store) {
       reminderTimes: normalizeReminderTimes(payload.reminderTimes, payload.reminderTime || '08:00'),
       reminderTime: normalizeReminderTimes(payload.reminderTimes, payload.reminderTime || '08:00')[0],
       category: payload.polarity === 'negative' ? 'ترک عادت' : (payload.category || 'رشد فردی'),
+      startDate: /^\d{4}-\d{2}-\d{2}$/.test(payload.startDate || '') ? payload.startDate : Store.getOffsetDateKey(0),
       penaltyAmount: Math.max(0, Number(payload.penaltyAmount) || 0),
       penaltyStartDate: Math.max(0, Number(payload.penaltyAmount) || 0) > 0 ? Store.getOffsetDateKey(0) : '',
       rewardStreakDays: Math.max(0, Number(payload.rewardStreakDays) || 0),
@@ -139,6 +140,9 @@ window.HabitService = (function (Store) {
       reminderTime: (payload.reminderTimes
         ? normalizeReminderTimes(payload.reminderTimes, payload.reminderTime || data.habits[idx].reminderTime)
         : getReminderTimes(data.habits[idx]))[0],
+      startDate: /^\d{4}-\d{2}-\d{2}$/.test(payload.startDate || '')
+        ? payload.startDate
+        : (data.habits[idx].startDate || getHabitStartDate(data.habits[idx])),
       penaltyAmount: payload.penaltyAmount !== undefined
         ? Math.max(0, Number(payload.penaltyAmount) || 0)
         : (Number(data.habits[idx].penaltyAmount) || 0),
@@ -375,6 +379,40 @@ window.HabitService = (function (Store) {
 
   function getJalaliMonthName(jm) {
     return JALALI_MONTHS[(jm - 1 + 12) % 12] || '';
+  }
+
+  function dateKeyToJalali(dateKey) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey || '')) return getCurrentJalali();
+    const parts = dateKey.split('-').map(Number);
+    return gregorianToJalali(parts[0], parts[1], parts[2]);
+  }
+
+  function formatJalaliDateKey(dateKey) {
+    const j = dateKeyToJalali(dateKey);
+    const nf = new Intl.NumberFormat('fa-IR', { useGrouping: false });
+    return `${nf.format(j.jd)} ${getJalaliMonthName(j.jm)} ${nf.format(j.jy)}`;
+  }
+
+  function getHabitStartDate(habit) {
+    if (!habit) return Store.getOffsetDateKey(0);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(habit.startDate || '')) return habit.startDate;
+    const data = Store.getData();
+    const logs = data.logs || {};
+    const prefix = habit.id + '__';
+    let earliest = '';
+    Object.keys(logs).forEach((k) => {
+      if (!k.startsWith(prefix)) return;
+      const entry = logs[k];
+      if (!entry || (!entry.completed && !(Number(entry.value) > 0))) return;
+      const parts = k.split('__');
+      const dKey = parts[2];
+      if (/^\d{4}-\d{2}-\d{2}$/.test(dKey || '') && (!earliest || dKey < earliest)) {
+        earliest = dKey;
+      }
+    });
+    if (earliest) return earliest;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(habit.penaltyStartDate || '')) return habit.penaltyStartDate;
+    return Store.getOffsetDateKey(0);
   }
 
   function getMonthlyReport(userId, jy, jm, filterHabitId, sharedOnly) {
@@ -696,6 +734,13 @@ window.HabitService = (function (Store) {
 
   return {
     getPartnerId,
+    getHabitStartDate,
+    dateKeyToJalali,
+    formatJalaliDateKey,
+    jalaliToDateKey,
+    getJalaliMonthLength,
+    getJalaliMonthName,
+    getCurrentJalali,
     getHabitRewardPenalty,
     getAccountabilitySummary,
     settlePenaltiesForUser,

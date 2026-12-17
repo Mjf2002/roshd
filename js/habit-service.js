@@ -393,23 +393,36 @@ window.HabitService = (function (Store) {
     return `${nf.format(j.jd)} ${getJalaliMonthName(j.jm)} ${nf.format(j.jy)}`;
   }
 
+  function getDateKeyFromTimestamp(ms) {
+    const d = new Date(ms);
+    if (isNaN(d.getTime())) return '';
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
   function getHabitStartDate(habit) {
     if (!habit) return Store.getOffsetDateKey(0);
     if (/^\d{4}-\d{2}-\d{2}$/.test(habit.startDate || '')) return habit.startDate;
     const data = Store.getData();
     const logs = data.logs || {};
-    const prefix = habit.id + '__';
     let earliest = '';
-    Object.keys(logs).forEach((k) => {
-      if (!k.startsWith(prefix)) return;
-      const entry = logs[k];
-      if (!entry || (!entry.completed && !(Number(entry.value) > 0))) return;
-      const parts = k.split('__');
-      const dKey = parts[2];
-      if (/^\d{4}-\d{2}-\d{2}$/.test(dKey || '') && (!earliest || dKey < earliest)) {
-        earliest = dKey;
-      }
+    Object.keys(logs).forEach((dKey) => {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dKey)) return;
+      const dayBucket = logs[dKey];
+      if (!dayBucket || typeof dayBucket !== 'object') return;
+      Object.keys(dayBucket).forEach((uid) => {
+        const userBucket = dayBucket[uid];
+        const entry = userBucket && userBucket[habit.id];
+        if (!entry || (!entry.completed && !(Number(entry.value) > 0))) return;
+        if (!earliest || dKey < earliest) earliest = dKey;
+      });
     });
+    const idMatch = typeof habit.id === 'string' ? habit.id.match(/^h-(\d{13})-/) : null;
+    if (idMatch) {
+      const createdKey = getDateKeyFromTimestamp(Number(idMatch[1]));
+      if (createdKey && (!earliest || createdKey < earliest)) {
+        earliest = createdKey;
+      }
+    }
     if (earliest) return earliest;
     if (/^\d{4}-\d{2}-\d{2}$/.test(habit.penaltyStartDate || '')) return habit.penaltyStartDate;
     return Store.getOffsetDateKey(0);
